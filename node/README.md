@@ -32,7 +32,7 @@ One person sets it up and becomes the connector's owner. Before starting, they n
    use its `node` folder. In that folder, build the image, tagged with the version in its `version.json`:
 
    ```
-   docker build -t second-brain-connector:1.0.0 .
+   docker build -t second-brain-connector:1.0.2 .
    ```
 
 2. Put the settings in a file only IT can read, such as `connector.env`:
@@ -50,7 +50,7 @@ One person sets it up and becomes the connector's owner. Before starting, they n
 
    ```
    docker run -d --name second-brain-connector --restart unless-stopped -p 127.0.0.1:8080:8080 \
-     -v second-brain-data:/data --env-file connector.env second-brain-connector:1.0.0
+     -v second-brain-data:/data --env-file connector.env second-brain-connector:1.0.2
    ```
 
    Run exactly one copy: stop the old one before starting a new one, never two at once on the same disk or database.

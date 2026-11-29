@@ -1,0 +1,34 @@
+name: Node guide
+
+on:
+  pull_request:
+    paths:
+      - 'node/README.md'
+      - 'node/version.json'
+      - '.github/workflows/node-guide.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  node-guide:
+    name: Check the Node image tag
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Compare the build and run tags with version.json
+        run: |
+          python3 - <<'PY'
+          import json
+          import re
+          from pathlib import Path
+
+          folder = Path("node")
+          version = json.loads((folder / "version.json").read_text())["version"]
+          guide = (folder / "README.md").read_text()
+          for command in ("docker build", "docker run"):
+              pattern = rf"^\s*{command} .*(?:\\\n\s+.*)*?"
+              example = re.search(pattern + r"second-brain-connector:(\d+\.\d+\.\d+)", guide, re.M)
+              if not example or example.group(1) != version:
+                  raise SystemExit(f"{command} must use image tag {version}")
+          PY
