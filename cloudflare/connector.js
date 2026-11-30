@@ -29,6 +29,7 @@ var require_chat = __commonJS({
   "../connector/chat.cjs"(exports, module) {
     function makeChat2({ SKILLS, BRAIN_RULES, PRODUCT, DASHBOARD, names, openFeatures, hmac: hmac2, readWith }) {
       const READ_WITH = readWith || "with the chat app's own GitHub connector (ChatGPT's GitHub app, Claude's GitHub connector); this connector has no GitHub tools";
+      const KEPT2 = !!readWith;
       const SKILL_NAMES = Object.keys(SKILLS).sort();
       const allowedSkills = (plan) => plan ? SKILL_NAMES : [];
       const hasSkill = (name) => typeof name === "string" && Object.hasOwn(SKILLS, name);
@@ -151,19 +152,19 @@ ${s.text}`;
         return name ? { name, title: short(s.title, 80) || name, tagline: short(s.tagline, 140) || null, ok: s.ok !== false } : null;
       };
       const companyOf = (c) => {
-        const repo = c && typeof c === "object" ? repoOf(c.repo) : null;
-        return repo ? { repo, name: short(c.name, 80) || null, people: listOf(c.people, 30, (p) => {
+        const repo = c && typeof c === "object" && !KEPT2 ? repoOf(c.repo) : null;
+        return repo || KEPT2 && c && typeof c === "object" ? { repo, name: short(c.name, 80) || null, people: listOf(c.people, 30, (p) => {
           const name = short(p.name, 60);
           return name ? { name, role: short(p.role, 80) || null } : null;
         }), suggestions: listOf(c.suggestions, 20, (x) => Number.isInteger(x.number) && x.number > 0 && x.number < 1e7 && short(x.title, 120) ? { number: x.number, title: short(x.title, 120) } : null) } : null;
       };
       const BRAIN_REPO = "Not shown: pass repo as owner/name, the Brain's repository on GitHub, such as ann/second-brain. Then call show_brain again.";
       const brainOf = (a) => {
-        if (typeof a.found !== "boolean") return { problem: "Not shown: pass found true when you read the Brain, or false with the reason when there is no GitHub connector or no Brain. Then call show_brain again." };
+        if (typeof a.found !== "boolean") return { problem: `Not shown: pass found true when you read the Brain, or false with the reason when ${KEPT2 ? "it could not be read" : "there is no GitHub connector or no Brain"}. Then call show_brain again.` };
         if (!a.found) return { brain: { found: false, reason: short(a.reason, 200) || null, repo: null, branch: null, private: null, files: null, files_complete: null, projects: null, decisions: null, changes: null, tasks: null, tasks_done: null, tasks_more: null, relationships: null, relationships_more: null, own_skills: null, company: null, part: null, unavailable: [] } };
-        const repo = repoOf(a.repo);
-        if (!repo) return { problem: BRAIN_REPO };
-        const branch = typeof a.branch === "string" && a.branch.length <= 100 && /^[^\s~^:?*[\\\u0000-\u001f\u007f]+$/.test(a.branch) && !a.branch.includes("..") && !a.branch.split("/").some((p) => p === "" || p.startsWith(".")) ? a.branch : null;
+        const repo = KEPT2 ? null : repoOf(a.repo);
+        if (!repo && !KEPT2) return { problem: BRAIN_REPO };
+        const branch = !KEPT2 && typeof a.branch === "string" && a.branch.length <= 100 && /^[^\s~^:?*[\\\u0000-\u001f\u007f]+$/.test(a.branch) && !a.branch.includes("..") && !a.branch.split("/").some((p) => p === "" || p.startsWith(".")) ? a.branch : null;
         const given = Array.isArray(a.files) ? a.files : null, paths = given && [...new Set(given.map(brainPath2).filter(Boolean))], lost = given && given.some((p) => inBrain(p) && !brainPath2(p));
         const files = paths && paths.slice(0, FILES_SHOWN);
         const projects = listOf(a.projects, 20, (p) => {
@@ -183,16 +184,17 @@ ${s.text}`;
           return text2 ? { date: dateOnly2(c.date), text: text2 } : null;
         });
         const unavailable = (Array.isArray(a.unavailable) ? a.unavailable : []).filter((u) => u && BRAIN_PARTS.includes(u.what)).slice(0, BRAIN_PARTS.length).map((u) => ({ what: u.what, reason: short(u.reason, 140) }));
-        return { brain: { found: true, reason: null, repo, branch, private: typeof a.private === "boolean" ? a.private : null, files, files_complete: !files ? null : lost || paths.length > FILES_SHOWN ? false : typeof a.files_complete === "boolean" ? a.files_complete : null, projects, decisions, changes, tasks: listOf(a.tasks, RECORDS_SHOWN, todoOf), tasks_done: upTo(a.tasks_done), tasks_more: more(a.tasks_more), relationships: listOf(a.relationships, RECORDS_SHOWN, relationOf), relationships_more: more(a.relationships_more), own_skills: listOf(a.own_skills, 30, ownSkillOf), company: companyOf(a.company), part: a.part === "records" ? "records" : null, unavailable } };
+        return { brain: { found: true, reason: null, repo, branch, private: !KEPT2 && typeof a.private === "boolean" ? a.private : null, files, files_complete: !files ? null : lost || paths.length > FILES_SHOWN ? false : typeof a.files_complete === "boolean" ? a.files_complete : null, projects, decisions, changes, tasks: listOf(a.tasks, RECORDS_SHOWN, todoOf), tasks_done: upTo(a.tasks_done), tasks_more: more(a.tasks_more), relationships: listOf(a.relationships, RECORDS_SHOWN, relationOf), relationships_more: more(a.relationships_more), own_skills: listOf(a.own_skills, 30, ownSkillOf), company: companyOf(a.company), part: a.part === "records" ? "records" : null, unavailable } };
       };
-      const BRAIN_SCHEMA = { request: { type: "string", description: "The request id from the dashboard's message, such as B1a2b3c." }, found: { type: "boolean", description: "False when this chat has no GitHub connector or the person has no Brain repository." }, reason: { type: "string", maxLength: 200, description: `With found false, why, in the person's words, such as "GitHub is not connected in this app".` }, repo: { type: "string", description: "The Brain repository as owner/name." }, branch: { type: "string", maxLength: 100, description: "Its default branch." }, private: { type: "boolean" }, files: { type: "array", maxItems: FILES_SHOWN, description: "Every file path under me/, knowledge/, decisions/, outputs/ and projects/: files, never a folder on its own. Paths only.", items: { type: "string", maxLength: 160 } }, files_complete: { type: "boolean", description: "False when you could not list every file." }, projects: { type: "array", maxItems: 20, description: "One per projects/<short-name>/plan.md, as that plan says, and one per project in .second-brain/records/projects.json whose short name has no plan.md.", items: { type: "object", properties: { name: { type: "string", maxLength: 60, description: "The folder's short name." }, title: { type: "string", maxLength: 80 }, status: { type: "string", enum: PROJECT_STATES }, done: { type: "integer", minimum: 0, maximum: 999 }, total: { type: "integer", minimum: 0, maximum: 999 }, blocked: { type: "integer", minimum: 0, maximum: 999 }, next: { type: "string", maxLength: 140, description: 'The first step whose state is "to do".' }, listed: { type: "boolean", description: "True for a project only my computer lists, with no plan.md." } }, required: ["name"] } }, decisions: { type: "array", maxItems: 10, description: "The newest files in decisions/.", items: { type: "object", properties: { path: { type: "string", maxLength: 160 }, title: { type: "string", maxLength: 80 }, decided: { type: "string", description: "YYYY-MM-DD." }, review: { type: "string", description: 'The date under "## When we review it", YYYY-MM-DD.' }, proposed: { type: "boolean", description: "True when that date is marked proposed." } }, required: ["path"] } }, changes: { type: "array", maxItems: 10, description: "The repository's commits from the last 7 days, newest first.", items: { type: "object", properties: { date: { type: "string", description: "YYYY-MM-DD." }, text: { type: "string", maxLength: 140 } }, required: ["text"] } }, part: { type: "string", enum: ["records"], description: 'Pass "records" when the dashboard asked only for the to-do list and the relationships: the rest of what it shows then stays as it was.' }, tasks: { type: "array", maxItems: RECORDS_SHOWN, description: 'The to-dos in .second-brain/records/tasks.json under "mine" that are not done, sorted by due date, earliest first, then those with none, so every to-do that is due is among them. An empty list when there are none or the file is not there yet.', items: { type: "object", properties: { id: { type: "string", maxLength: 40 }, title: { type: "string", maxLength: 120 }, due: { type: "string", description: "YYYY-MM-DD." }, priority: { type: "string", enum: PRIORITIES }, status: { type: "string", enum: TODO_STATES } }, required: ["id", "title"] } }, tasks_done: { type: "integer", minimum: 0, maximum: 999, description: "How many to-dos in that file are done." }, tasks_more: { type: "integer", minimum: 0, maximum: 99999, description: "How many to-dos that are not done the file holds beyond the ones in tasks. 0 when tasks holds them all." }, relationships: { type: "array", maxItems: RECORDS_SHOWN, description: `The relationships in .second-brain/records/crm.json, one per item under "added": its stage now (the newest under "stage", otherwise its own), the day of the last contact, and the next step with its day. Sorted by the next step's day, earliest first, then those with none, so every next step that is due is among them.`, items: { type: "object", properties: { id: { type: "string", maxLength: 40 }, org: { type: "string", maxLength: 80 }, person: { type: "string", maxLength: 40, description: "A first name." }, role: { type: "string", maxLength: 80 }, stage: { type: "string", maxLength: 30 }, last: { type: "string", description: "YYYY-MM-DD." }, next: { type: "string", maxLength: 140 }, next_at: { type: "string", description: "YYYY-MM-DD." } }, required: ["id", "org"] } }, relationships_more: { type: "integer", minimum: 0, maximum: 99999, description: "How many relationships the file holds beyond the ones in relationships. 0 when relationships holds them all." }, own_skills: { type: "array", maxItems: 30, description: 'The skills the person made: one per .claude/skills/<short-name>/SKILL.md in the Brain. ok false when its file has no heading or no "## Steps".', items: { type: "object", properties: { name: { type: "string", maxLength: 60, description: "The folder's short name." }, title: { type: "string", maxLength: 80 }, tagline: { type: "string", maxLength: 140, description: "Its one line on what it gives." }, ok: { type: "boolean" } }, required: ["name"] } }, company: { type: "object", description: "The company Brain, when the person has one: the second repository the Brain rules name. Leave it out when they have none.", properties: { repo: { type: "string", description: "owner/name." }, name: { type: "string", maxLength: 80, description: "Its name, from shared-brain.json." }, people: { type: "array", maxItems: 30, description: "Who looks after it (the curator in shared-brain.json) and who changed it in the last 30 days: a name and a role each, nothing else.", items: { type: "object", properties: { name: { type: "string", maxLength: 60 }, role: { type: "string", maxLength: 80 } }, required: ["name"] } }, suggestions: { type: "array", maxItems: 20, description: "Its open pull requests: number and title.", items: { type: "object", properties: { number: { type: "integer", minimum: 1 }, title: { type: "string", maxLength: 120 } }, required: ["number", "title"] } } }, required: ["repo"] }, unavailable: { type: "array", maxItems: BRAIN_PARTS.length, items: { type: "object", properties: { what: { type: "string", enum: BRAIN_PARTS }, reason: { type: "string", maxLength: 140 } }, required: ["what"] } } };
+      const BRAIN_FIELDS = { request: { type: "string", description: "The request id from the dashboard's message, such as B1a2b3c." }, found: { type: "boolean", description: "False when this chat has no GitHub connector or the person has no Brain repository." }, reason: { type: "string", maxLength: 200, description: `With found false, why, in the person's words, such as "GitHub is not connected in this app".` }, repo: { type: "string", description: "The Brain repository as owner/name." }, branch: { type: "string", maxLength: 100, description: "Its default branch." }, private: { type: "boolean" }, files: { type: "array", maxItems: FILES_SHOWN, description: "Every file path under me/, knowledge/, decisions/, outputs/ and projects/: files, never a folder on its own. Paths only.", items: { type: "string", maxLength: 160 } }, files_complete: { type: "boolean", description: "False when you could not list every file." }, projects: { type: "array", maxItems: 20, description: "One per projects/<short-name>/plan.md, as that plan says, and one per project in .second-brain/records/projects.json whose short name has no plan.md.", items: { type: "object", properties: { name: { type: "string", maxLength: 60, description: "The folder's short name." }, title: { type: "string", maxLength: 80 }, status: { type: "string", enum: PROJECT_STATES }, done: { type: "integer", minimum: 0, maximum: 999 }, total: { type: "integer", minimum: 0, maximum: 999 }, blocked: { type: "integer", minimum: 0, maximum: 999 }, next: { type: "string", maxLength: 140, description: 'The first step whose state is "to do".' }, listed: { type: "boolean", description: "True for a project only my computer lists, with no plan.md." } }, required: ["name"] } }, decisions: { type: "array", maxItems: 10, description: "The newest files in decisions/.", items: { type: "object", properties: { path: { type: "string", maxLength: 160 }, title: { type: "string", maxLength: 80 }, decided: { type: "string", description: "YYYY-MM-DD." }, review: { type: "string", description: 'The date under "## When we review it", YYYY-MM-DD.' }, proposed: { type: "boolean", description: "True when that date is marked proposed." } }, required: ["path"] } }, changes: { type: "array", maxItems: 10, description: "The repository's commits from the last 7 days, newest first.", items: { type: "object", properties: { date: { type: "string", description: "YYYY-MM-DD." }, text: { type: "string", maxLength: 140 } }, required: ["text"] } }, part: { type: "string", enum: ["records"], description: 'Pass "records" when the dashboard asked only for the to-do list and the relationships: the rest of what it shows then stays as it was.' }, tasks: { type: "array", maxItems: RECORDS_SHOWN, description: 'The to-dos in .second-brain/records/tasks.json under "mine" that are not done, sorted by due date, earliest first, then those with none, so every to-do that is due is among them. An empty list when there are none or the file is not there yet.', items: { type: "object", properties: { id: { type: "string", maxLength: 40 }, title: { type: "string", maxLength: 120 }, due: { type: "string", description: "YYYY-MM-DD." }, priority: { type: "string", enum: PRIORITIES }, status: { type: "string", enum: TODO_STATES } }, required: ["id", "title"] } }, tasks_done: { type: "integer", minimum: 0, maximum: 999, description: "How many to-dos in that file are done." }, tasks_more: { type: "integer", minimum: 0, maximum: 99999, description: "How many to-dos that are not done the file holds beyond the ones in tasks. 0 when tasks holds them all." }, relationships: { type: "array", maxItems: RECORDS_SHOWN, description: `The relationships in .second-brain/records/crm.json, one per item under "added": its stage now (the newest under "stage", otherwise its own), the day of the last contact, and the next step with its day. Sorted by the next step's day, earliest first, then those with none, so every next step that is due is among them.`, items: { type: "object", properties: { id: { type: "string", maxLength: 40 }, org: { type: "string", maxLength: 80 }, person: { type: "string", maxLength: 40, description: "A first name." }, role: { type: "string", maxLength: 80 }, stage: { type: "string", maxLength: 30 }, last: { type: "string", description: "YYYY-MM-DD." }, next: { type: "string", maxLength: 140 }, next_at: { type: "string", description: "YYYY-MM-DD." } }, required: ["id", "org"] } }, relationships_more: { type: "integer", minimum: 0, maximum: 99999, description: "How many relationships the file holds beyond the ones in relationships. 0 when relationships holds them all." }, own_skills: { type: "array", maxItems: 30, description: 'The skills the person made: one per .claude/skills/<short-name>/SKILL.md in the Brain. ok false when its file has no heading or no "## Steps".', items: { type: "object", properties: { name: { type: "string", maxLength: 60, description: "The folder's short name." }, title: { type: "string", maxLength: 80 }, tagline: { type: "string", maxLength: 140, description: "Its one line on what it gives." }, ok: { type: "boolean" } }, required: ["name"] } }, company: { type: "object", description: "The company Brain, when the person has one: the second repository the Brain rules name. Leave it out when they have none.", properties: { repo: { type: "string", description: "owner/name." }, name: { type: "string", maxLength: 80, description: "Its name, from shared-brain.json." }, people: { type: "array", maxItems: 30, description: "Who looks after it (the curator in shared-brain.json) and who changed it in the last 30 days: a name and a role each, nothing else.", items: { type: "object", properties: { name: { type: "string", maxLength: 60 }, role: { type: "string", maxLength: 80 } }, required: ["name"] } }, suggestions: { type: "array", maxItems: 20, description: "Its open pull requests: number and title.", items: { type: "object", properties: { number: { type: "integer", minimum: 1 }, title: { type: "string", maxLength: 120 } }, required: ["number", "title"] } } }, required: ["repo"] }, unavailable: { type: "array", maxItems: BRAIN_PARTS.length, items: { type: "object", properties: { what: { type: "string", enum: BRAIN_PARTS }, reason: { type: "string", maxLength: 140 } }, required: ["what"] } } };
+      const BRAIN_SCHEMA = !KEPT2 ? BRAIN_FIELDS : Object.fromEntries(Object.entries(BRAIN_FIELDS).filter(([k]) => !["repo", "branch", "private", "changes"].includes(k)).map(([k, v]) => [k, k === "found" ? { ...v, description: "False when the Brain could not be read." } : k === "reason" ? { ...v, description: "With found false, why, in the person's words." } : k === "company" ? { type: "object", description: 'The company Brain, read with which "company".', properties: { name: v.properties.name, people: { ...v.properties.people, description: "Who looks after it: a name and a role each, nothing else." } } } : v]));
       const DETAILS = { type: "boolean", description: "True only when the person asks for test details, or the dashboard's refresh message says to pass it." };
       const MOST = 999999999;
       const DASHBOARD_TOOLS = [
         { name: "open_dashboard", title: "Open dashboard", description: "Shows the person's dashboard inside the chat: their brain, plan and skills, with Refresh to read their counts and what is scheduled.", inputSchema: { type: "object", properties: { details: DETAILS } }, annotations: { readOnlyHint: true }, _meta: UI_META },
         { name: "show_counts", title: "Show counts", description: "Shows counts and scheduled tasks on the person's dashboard. Read each count first with the person's own connected apps: numbers only, never any content. Read the scheduled tasks with this app's own scheduler. Pass the request id the dashboard gave, and list every source you could not reach under unavailable.", inputSchema: { type: "object", properties: { request: { type: "string", description: "The request id from the dashboard's message, such as R1a2b3c." }, ...Object.fromEntries(Object.entries(COUNTS).map(([k, d]) => [k, { type: "integer", minimum: 0, maximum: MOST, description: d }])), unavailable: { type: "array", items: { type: "object", properties: { source: { type: "string", enum: [...Object.keys(COUNTS), "scheduled"] }, reason: { type: "string", maxLength: 140 } }, required: ["source"] } }, apps: { type: "array", maxItems: APPS2.length, description: "Which of these apps this chat has a connector for right now, one entry for each you can tell: connected true or false. Names only.", items: { type: "object", properties: { app: { type: "string", enum: APPS2 }, connected: { type: "boolean" } }, required: ["app", "connected"] } }, scheduled: SCHEDULED, scheduled_complete: { type: "boolean", description: "True when scheduled holds every scheduled task this app shows, false when some may be missing." }, details: DETAILS } }, annotations: { readOnlyHint: true }, _meta: UI_META },
         { name: "show_task", title: "Show task", description: "Shows a task the person started on their dashboard: its steps, one question at a time with anything it asks a yes for whole in question.shows, and its result. Call it with the task id before you start, after each step, when you need the person's answer, and at the end. The person follows the task here, not in the chat. " + WORK_RULES, inputSchema: { type: "object", properties: { ...TASK, details: DETAILS }, required: ["task", "title", "state", "whole"] }, annotations: { readOnlyHint: true }, _meta: UI_META },
-        { name: "show_brain", title: "Show Brain", description: "Shows what is in the person's Brain on their dashboard, after you read it " + READ_WITH + ": file names and short lines only, never a file's text. Their to-do list, relationships and own skills are read from the Brain too, and shown, never kept. Say only what you read, and list what you could not read under unavailable. Always pass the request id the dashboard gave, with found false too. With no GitHub connector or no Brain, pass found false and why.", inputSchema: { type: "object", properties: { ...BRAIN_SCHEMA, details: DETAILS }, required: ["found"] }, annotations: { readOnlyHint: true }, _meta: UI_META }
+        { name: "show_brain", title: "Show Brain", description: "Shows what is in the person's Brain on their dashboard, after you read it " + READ_WITH + ": file names and short lines only, never a file's text. Their to-do list, relationships and own skills are read from the Brain too, and shown, never kept. Say only what you read, and list what you could not read under unavailable. Always pass the request id the dashboard gave, with found false too. " + (KEPT2 ? "When the Brain could not be read" : "With no GitHub connector or no Brain") + ", pass found false and why.", inputSchema: { type: "object", properties: { ...BRAIN_SCHEMA, details: DETAILS }, required: ["found"] }, annotations: { readOnlyHint: true }, _meta: UI_META }
       ];
       const BRAIN_RULES_TOOL = { name: "brain_rules", description: "Call this before any work that needs what the person knows, decided or wants remembered, when no skill was read in this chat.", inputSchema: { type: "object", properties: {} }, annotations: { readOnlyHint: true } };
       const dashboardData = (plan, product, a = {}, who = null) => {
@@ -201,7 +203,7 @@ ${s.text}`;
         const request = typeof a.request === "string" && /^[RA][0-9a-z]{1,12}$/.test(a.request) ? a.request : null;
         const found = scheduledOf(a), scheduled = found && found.read;
         const apps = Array.isArray(a.apps) ? APPS2.map((app) => a.apps.find((x) => x && x.app === app && typeof x.connected === "boolean")).filter(Boolean).map((x) => ({ app: x.app, connected: x.connected })) : null;
-        return { product: (names || {})[product] || product, plan, plan_name: who && who.planName || null, skills: plan ? allowedSkills(plan) : [], counts: Object.keys(counts).length ? counts : null, scheduled, scheduled_complete: !found ? null : found.more ? false : typeof a.scheduled_complete === "boolean" ? a.scheduled_complete : null, unavailable, request, apps: apps && apps.length ? apps : null, features: plan ? openFeatures(who) : [], company: !!(who && who.co), reads: readWith ? "connector" : "github", version: PRODUCT.changes[0].date, task: null, brain: null, details: a.details === true, at: Date.now() };
+        return { product: (names || {})[product] || product, plan, plan_name: who && who.planName || null, skills: plan ? allowedSkills(plan) : [], counts: Object.keys(counts).length ? counts : null, scheduled, scheduled_complete: !found ? null : found.more ? false : typeof a.scheduled_complete === "boolean" ? a.scheduled_complete : null, unavailable, request, apps: apps && apps.length ? apps : null, features: plan ? openFeatures(who) : [], company: !!(who && who.co), reads: readWith ? "connector" : "github", files_at: KEPT2 && who && who.filesAt || null, version: PRODUCT.changes[0].date, task: null, brain: null, details: a.details === true, at: Date.now() };
       };
       const SKILL_TOOL = (plan) => ({ name: "get_skill", description: "Read one of this person's skills, then follow the Brain rules it returns and the skill.", inputSchema: { type: "object", properties: { name: { type: "string", enum: allowedSkills(plan) } }, required: ["name"] }, annotations: { readOnlyHint: true } });
       const chatTools = (plan, cloud) => cloud ? [...allowedSkills(plan).length ? [SKILL_TOOL(plan)] : [], ...plan ? [BRAIN_RULES_TOOL] : [], ...DASHBOARD_TOOLS.filter((t) => plan || t.name !== "show_brain")] : [];
@@ -231,7 +233,7 @@ ${s.text}`;
           const r = brainOf(a);
           if (r.problem) return text2(r.problem, true);
           const b = r.brain;
-          return ok({ content: [{ type: "text", text: b.found ? b.part ? `Shown on the dashboard. ${b.repo}: ${b.tasks ? b.tasks.length : 0} to-dos, ${b.relationships ? b.relationships.length : 0} relationships.` : `Shown on the dashboard. ${b.repo}: ${b.files ? b.files.length : 0} files, ${b.projects ? b.projects.length : 0} projects, ${b.decisions ? b.decisions.length : 0} decisions.` : "Shown on the dashboard: no Brain to show." }], structuredContent: { ...shown({ details: a.details }), brain: b, request: typeof a.request === "string" && /^[BKCO][0-9a-z]{1,12}$/.test(a.request) ? a.request : null }, _meta: UI_META });
+          return ok({ content: [{ type: "text", text: b.found ? b.part ? `Shown on the dashboard. ${b.repo || "The Brain"}: ${b.tasks ? b.tasks.length : 0} to-dos, ${b.relationships ? b.relationships.length : 0} relationships.` : `Shown on the dashboard. ${b.repo || "The Brain"}: ${b.files ? b.files.length : 0} files, ${b.projects ? b.projects.length : 0} projects, ${b.decisions ? b.decisions.length : 0} decisions.` : "Shown on the dashboard: no Brain to show." }], structuredContent: { ...shown({ details: a.details }), brain: b, request: typeof a.request === "string" && /^[BKCO][0-9a-z]{1,12}$/.test(a.request) ? a.request : null }, _meta: UI_META });
         }
         if (cloud && m.params.name === "get_skill") return hasSkill(a.name) && allowedSkills(plan).includes(a.name) ? text2(skillText(a.name)) : text2(NO_SKILL, true);
         if (cloud && plan && m.params.name === "brain_rules") return text2(BRAIN_RULES);
@@ -244,7 +246,7 @@ ${s.text}`;
 });
 
 // sb:sb-build
-var sb_build_default = { "version": "1.0.2", "licenceKeys": [{ "keyId": "factory-online-2026-11", "publicKey": "hm+64as0SdXVxH9zaLciubV0iEBMJDJV31DsSJpExU4=" }], "releaseKeys": [{ "keyId": "release-2026-11", "publicKey": "rz/A4DpoSKqziuzMY6qmUR7GgCSsXjsiJUfCA1SuicE=" }], "factoryUrl": "https://second-brain-factory.com", "updatesUrl": "https://second-brain-factory.com/api/brain/connector-releases", "content": { "DASHBOARD": `<!doctype html>
+var sb_build_default = { "version": "1.0.3", "licenceKeys": [{ "keyId": "factory-online-2026-11", "publicKey": "hm+64as0SdXVxH9zaLciubV0iEBMJDJV31DsSJpExU4=" }], "releaseKeys": [{ "keyId": "release-2026-11", "publicKey": "rz/A4DpoSKqziuzMY6qmUR7GgCSsXjsiJUfCA1SuicE=" }], "factoryUrl": "https://second-brain-factory.com", "updatesUrl": "https://second-brain-factory.com/api/brain/connector-releases", "content": { "DASHBOARD": `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -1060,8 +1062,8 @@ button.file:not(:disabled):active,.card .row button:not(:disabled):active{backgr
   const brainKey = () => (data && typeof data.mine === 'string' && /^[\\w-]{10,40}$/.test(data.mine) ? BRAIN_KEPT + data.mine : null)
   const texts = (a, ...keys) => a === null || (Array.isArray(a) && a.every((x) => (keys.length ? x && typeof x === 'object' && keys.every((k) => typeof x[k] === 'string') : typeof x === 'string')))
   const opt = (a, ...keys) => a === undefined || texts(a, ...keys)
-  const okCompany = (c) => c === undefined || c === null || (typeof c === 'object' && typeof c.repo === 'string' && /^[\\w.-]+\\/[\\w.-]+$/.test(c.repo) && texts(c.people, 'name') && (c.suggestions === null || (Array.isArray(c.suggestions) && c.suggestions.every((x) => x && Number.isInteger(x.number) && typeof x.title === 'string'))))
-  const okBrain = (b) => !!b && typeof b === 'object' && typeof b.found === 'boolean' && (!b.found || (typeof b.repo === 'string' && /^[\\w.-]+\\/[\\w.-]+$/.test(b.repo) && (b.branch === null || typeof b.branch === 'string') && texts(b.files) && texts(b.projects, 'name', 'title') && texts(b.decisions, 'path') && texts(b.changes, 'text') && opt(b.tasks, 'id', 'title') && opt(b.relationships, 'id', 'org') && opt(b.own_skills, 'name', 'title') && okCompany(b.company) && Array.isArray(b.unavailable)))
+  const okCompany = (c) => c === undefined || c === null || (typeof c === 'object' && (c.repo === null || (typeof c.repo === 'string' && /^[\\w.-]+\\/[\\w.-]+$/.test(c.repo))) && texts(c.people, 'name') && (c.suggestions === null || (Array.isArray(c.suggestions) && c.suggestions.every((x) => x && Number.isInteger(x.number) && typeof x.title === 'string'))))
+  const okBrain = (b) => !!b && typeof b === 'object' && typeof b.found === 'boolean' && (!b.found || ((b.repo === null || (typeof b.repo === 'string' && /^[\\w.-]+\\/[\\w.-]+$/.test(b.repo))) && (b.branch === null || typeof b.branch === 'string') && texts(b.files) && texts(b.projects, 'name', 'title') && texts(b.decisions, 'path') && texts(b.changes, 'text') && opt(b.tasks, 'id', 'title') && opt(b.relationships, 'id', 'org') && opt(b.own_skills, 'name', 'title') && okCompany(b.company) && Array.isArray(b.unavailable)))
   const keptBrain = () => {
     const key = brainKey()
     if (brainSeen && brainSeen.key === key) return brainSeen
@@ -1089,16 +1091,18 @@ button.file:not(:disabled):active,.card .row button:not(:disabled):active{backgr
   const via = () => (onConnector() ? VIA_CONNECTOR : VIA_GITHUB)
   const noBrain = () => (onConnector() ? 'When the Brain can\\'t be read' : 'When GitHub is not connected or there is no Brain')
   const recordsAsk = 'Read .second-brain/records/tasks.json and .second-brain/records/crm.json there: give the to-dos that are not done (id, title, due, priority, status) and how many are done, and each relationship (id, organisation, first name, role, its stage now, the day I was last in touch, my next step and its day). A file that is not there yet is an empty list.'
-  const recordsText = (rid) => \`Read what my dashboard lists (request \${rid}), \${via()}. Call brain_rules first to find my Brain. \${recordsAsk} Then call show_brain with request "\${rid}", part "records", the repository and what you read, and list what you could not read under unavailable. \${noBrain()}, call show_brain with found false and why. Write no more than one short line in the chat.\${data && data.details ? ' Pass details true.' : ''}\`
+  const recordsText = (rid) => \`Read what my dashboard lists (request \${rid}), \${via()}. Call brain_rules first to find my Brain. \${recordsAsk} Then call show_brain with request "\${rid}", part "records"\${onConnector() ? '' : ', the repository'} and what you read, and list what you could not read under unavailable. \${noBrain()}, call show_brain with found false and why. Write no more than one short line in the chat.\${data && data.details ? ' Pass details true.' : ''}\`
   const companyAsk = () => onConnector() ? 'Read my company Brain too, with brain_list and brain_read and which "company": its name from shared-brain.json and who looks after it (a name and a role each, nothing else).' : \`\${data && data.company ? 'Read my company Brain too' : 'If I have a company Brain, read it too'}, the second repository the Brain rules name: its name from shared-brain.json, who looks after it and who changed it in the last 30 days (a name and a role each, nothing else), and its open pull requests (number and title).\`
-  const brainText = (rid) => \`Read my Brain for my dashboard (request \${rid}), \${via()}. Call brain_rules first to find it. List the files under me/, knowledge/, decisions/, outputs/ and projects/: paths only, never their text. For each project, read its plan.md and give its title, status, how many steps are done, blocked and in all, and the first step still to do. Read .second-brain/records/projects.json too, the projects my computer lists: add each one whose short name (its name in lower case, words joined by -) has no plan.md, with that short name, its name as the title, its next step, listed true, and status active when its state is moving, paused when it is waiting or stuck, and done when it is done. A file that is not there is an empty list. Read the 10 newest files in decisions/ and give each one's title, its date and its review date, and whether that date is only proposed. List the repository's commits from the last 7 days: date and message. \${recordsAsk} List my own skills, one per folder under .claude/skills/ with a SKILL.md: its short name, its title and its one line, with ok false when it has no "## Steps". When .second-brain/release.json is there, leave out every skill folder it lists that .second-brain/yours/skills.json does not name: those came with my computer's folder. \${companyAsk()} Then call show_brain with request "\${rid}" and what you read, and list what you could not read under unavailable. \${noBrain()}, call show_brain with found false and why. Write no more than one short line in the chat.\${data && data.details ? ' Pass details true.' : ''}\`
+  const brainText = (rid) => \`Read my Brain for my dashboard (request \${rid}), \${via()}. Call brain_rules first to find it. List the files under me/, knowledge/, decisions/, outputs/ and projects/: paths only, never their text. For each project, read its plan.md and give its title, status, how many steps are done, blocked and in all, and the first step still to do. Read .second-brain/records/projects.json too, the projects my computer lists: add each one whose short name (its name in lower case, words joined by -) has no plan.md, with that short name, its name as the title, its next step, listed true, and status active when its state is moving, paused when it is waiting or stuck, and done when it is done. A file that is not there is an empty list. Read the 10 newest files in decisions/ and give each one's title, its date and its review date, and whether that date is only proposed. \${onConnector() ? '' : 'List the repository\\'s commits from the last 7 days: date and message. '}\${recordsAsk} List my own skills, one per folder under .claude/skills/ with a SKILL.md: its short name, its title and its one line, with ok false when it has no "## Steps". When .second-brain/release.json is there, leave out every skill folder it lists that .second-brain/yours/skills.json does not name: those came with my computer's folder. \${companyAsk()} Then call show_brain with request "\${rid}" and what you read, and list what you could not read under unavailable. \${noBrain()}, call show_brain with found false and why. Write no more than one short line in the chat.\${data && data.details ? ' Pass details true.' : ''}\`
   const readBrain = (which, to = 'B') => ask(which, brainText(to + Date.now().toString(36)), 'Asked your AI to read your Brain.', 'Type "read my Brain" in the chat.')
   const readRecords = (which, to) => ask(which, recordsText(to + Date.now().toString(36)), 'Asked your AI to read it.', 'Type "read my to-do list" in the chat.')
   $('b-read').addEventListener('click', () => readBrain('b-read'))
   $('b-again').addEventListener('click', () => readBrain('b-again'))
   $('b-retry').addEventListener('click', () => readBrain('b-retry'))
   const enc = (p) => p.split('/').map(encodeURIComponent).join('/')
-  const gh = (b, path) => \`https://github.com/\${b.repo}\` + (path ? \`/blob/\${enc(b.branch || 'HEAD')}/\${enc(path)}\` : '')
+  // Where a file of the Brain opens: on GitHub, or, when the person's company keeps the Brain, on its connector's own page.
+  const gh = (b, path) => (onConnector() ? (path && data.files_at ? \`\${data.files_at}?path=\${encodeURIComponent(path)}\` : null) : \`https://github.com/\${b.repo}\` + (path ? \`/blob/\${enc(b.branch || 'HEAD')}/\${enc(path)}\` : ''))
+  const openFile = (b, path) => { const url = gh(b, path); if (url) openLink(url) }
   // A date the AI read as YYYY-MM-DD is a day, not a moment: it is shown as that day wherever the person is.
   const dateOf = (s, year = true) => { const t = Date.parse(s + 'T00:00:00Z'); return Number.isFinite(t) ? local((l) => new Date(t).toLocaleDateString(l, { day: 'numeric', month: 'short', ...(year ? { year: 'numeric' } : {}), timeZone: 'UTC' })) || s : s }
   const today = () => local((l, timeZone) => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date()).map((x) => [x.type, x.value])); return \`\${p.year}-\${p.month}-\${p.day}\` })
@@ -1134,8 +1138,9 @@ button.file:not(:disabled):active,.card .row button:not(:disabled):active{backgr
     $('b-on').hidden = !b || !b.found
     if (!b) return
     if (!b.found) { $('b-why').textContent = b.reason || 'Your AI found no Brain.'; $('b-off-at').textContent = \`Read \${cardTime(now.at)}\`; $('b-setup').hidden = !cardNamed(FIRST); return }
-    const go = (path) => () => openLink(gh(b, path))
-    $('b-repo').textContent = b.repo
+    const go = (path) => () => openFile(b, path)
+    $('b-repo').hidden = !b.repo
+    $('b-repo').textContent = b.repo || ''
     $('b-repo').onclick = go()
     const flag = b.private === false ? el('span', { className: 'flag', textContent: 'Not private' }) : b.private ? 'Private' : null
     $('b-at').replaceChildren(...(flag ? [flag, ' · '] : []), \`Read \${cardTime(now.full)}\`)
@@ -1187,7 +1192,7 @@ button.file:not(:disabled):active,.card .row button:not(:disabled):active{backgr
       more.addEventListener('click', () => { const at = f.rows.filter((r) => !r.li.hidden).length; bAll[heading] = true; bFind(); const r = f.rows.filter((x) => !x.li.hidden)[at]; if (r) r.btn.focus() })
       for (const path of l) {
         const btn = el('button', { type: 'button', className: 'file', title: path, textContent: fileLabel(path) }), li = el('li', {}, btn)
-        btn.addEventListener('click', () => openLink(gh(b, path)))
+        btn.addEventListener('click', () => openFile(b, path))
         ul.append(li)
         f.rows.push({ li, btn, text: path.toLocaleLowerCase() })
       }
@@ -1323,7 +1328,7 @@ button.file:not(:disabled):active,.card .row button:not(:disabled):active{backgr
     $('co-read').hidden = !!c
     $('co-on').hidden = !c
     if (!c) return
-    $('co-repo').textContent = c.name || c.repo
+    $('co-repo').textContent = c.name || c.repo || 'Company Brain'
     // On a company's own connector the person has no GitHub sign-in, so the company Brain's page on GitHub is no link.
     $('co-repo').onclick = onConnector() ? null : () => openLink(\`https://github.com/\${c.repo}\`)
     const P = Array.isArray(c.people) ? c.people : [], S = Array.isArray(c.suggestions) ? c.suggestions : []
@@ -1350,7 +1355,7 @@ button.file:not(:disabled):active,.card .row button:not(:disabled):active{backgr
     // The first result is offered until the Brain holds something the person's AI made.
     $('first').hidden = !(b && now.full && Array.isArray(b.files) && b.files_complete !== false && !b.files.some((x) => x.startsWith('outputs/') && !/^outputs\\/README\\.md$/i.test(x)))
     const apps = Array.isArray(d.apps) ? d.apps : [], named = (on) => apps.filter((a) => a.connected === on).map((a) => APP[a.app]).filter(Boolean)
-    const rows = [b && ['Brain', b.repo + (b.private === false ? ', not private' : '')], named(true).length && ['Connected', and(named(true))], named(false).length && ['Not connected', and(named(false))], d.version && ['Version', dateOf(d.version)]].filter(Boolean)
+    const rows = [b && b.repo && ['Brain', b.repo + (b.private === false ? ', not private' : '')], named(true).length && ['Connected', and(named(true))], named(false).length && ['Not connected', and(named(false))], d.version && ['Version', dateOf(d.version)]].filter(Boolean)
     $('system').hidden = !rows.length
     $('system-facts').replaceChildren(...rows.flatMap(([k, v]) => [el('dt', { textContent: k }), el('dd', { textContent: v })]))
     $('news-list').replaceChildren(...PRODUCT.changes.slice(0, 6).map((c) => el('li', {}, el('span', { className: 'r-meta', textContent: dateOf(c.date, false) }), el('span', { textContent: c.text }))))
@@ -2830,7 +2835,7 @@ Gives the person the shortest draft that does the job, in their own voice, with 
 - A preference was said to be saved only when the read-back shows it and the link is given; otherwise it is under gaps as not saved.
 - Nothing was sent.` } }, "BRAIN_RULES": `Brain rules. Follow them in every task and skill.
 
-The Brain is this person's memory: a private repository in their company's GitHub, reached only through this Second Brain connector, which their company runs. Read it with brain_list and brain_read and save it with brain_save. When setup_status says saves go through the save link, call save_link wherever these rules say brain_save, and give the person its link. Delete a file only with brain_delete. Never use another GitHub connector for it. What is in it goes nowhere else.
+The Brain is this person's memory. Their company keeps it, private to them, where it chose: in its own GitHub or on its own connector. It is reached only through this Second Brain connector, which their company runs. Read it with brain_list and brain_read and save it with brain_save. To change a file that is already there, read it with brain_read first, make the change in that text, and pass the sha that read gave. When setup_status says saves go through the save link, call save_link wherever these rules say brain_save, and give the person its link. Delete a file only with brain_delete. Never use a GitHub connector for it. What is in it goes nowhere else.
 
 1. Find it. It is the Brain brain_list shows: you never choose a repository. If those tools fail when you call them, say so plainly, do every part of the work that doesn't need the Brain, and list the Brain under gaps. Never keep their memory anywhere else instead.
 
@@ -2843,7 +2848,7 @@ The Brain is this person's memory: a private repository in their company's GitHu
 5. Saving. The Brain holds only what the person confirmed.
 - Ask first. Say exactly what you would save and in which file, and write only after their yes. When they started a skill in order to save something, their own words are the yes for those words as they gave them, and adding today's date changes nothing. Anything you reworded, summed up or worked out yourself is shown first and saved on their yes.
 - Add, never replace. Read the file as it is now, add to it, and write it back in one commit whose message says what was added. Add to a file that fits before making a new one. Never delete or rewrite what is there unless they asked for exactly that. One line may change without asking: a step's state in a project's plan, when that step was just done or found blocked.
-- Prove it. After saving, read the file back with brain_read. Say it was saved only when that read shows your text. If the save or the read-back failed, say it was not saved and list it under gaps. When brain_save says the Brain changed since it was read, read the file again, add your text to what is there now, and save once more. After a save link, read the file back once the person says they pressed Save.
+- Prove it. After saving, read the file back with brain_read. Say it was saved only when that read shows your text. If the save or the read-back failed, say it was not saved and list it under gaps. When brain_save or save_link says a file changed since it was read, read it again with brain_read, make your change in the text that is there now, and save once more with the sha that read gave. After a save link, read the file back once the person says they pressed Save.
 - Keep their rules with it. When the person gave a rule for using what you save, such as do not send it or review it first, write that rule at the top of the file, above the work.
 - Mark what is not certain. Write "proposed" or "unconfirmed" beside a date, number or decision that no source confirmed.
 - No secrets. Never save a password, key, token or card number, or private details about other people.
@@ -2896,6 +2901,7 @@ var fromB64u = (text2) => {
   const bin = atob(s + "=".repeat((4 - s.length % 4) % 4));
   return Uint8Array.from(bin, (c) => c.charCodeAt(0));
 };
+var toBase64 = (text2) => base64(enc.encode(text2));
 var fromBase64 = (b64) => dec.decode(fromB64u(b64));
 var randomToken = (bytes = 32) => b64u(globalThis.crypto.getRandomValues(new Uint8Array(bytes)));
 var typedCode = (groups = 3) => {
@@ -2903,13 +2909,16 @@ var typedCode = (groups = 3) => {
   const r = globalThis.crypto.getRandomValues(new Uint8Array(groups * 4));
   return Array.from({ length: groups }, (_, g) => Array.from(r.subarray(g * 4, g * 4 + 4), (x) => ABC[x % ABC.length]).join("")).join("-");
 };
-async function blobSha(text2) {
+async function blobInfo(text2) {
   const body = enc.encode(text2);
   const head = enc.encode(`blob ${body.length}\0`);
   const all = new Uint8Array(head.length + body.length);
   all.set(head);
   all.set(body, head.length);
-  return [...new Uint8Array(await subtle().digest("SHA-1", all))].map((b) => b.toString(16).padStart(2, "0")).join("");
+  return { sha: [...new Uint8Array(await subtle().digest("SHA-1", all))].map((b) => b.toString(16).padStart(2, "0")).join(""), size: body.length };
+}
+async function blobSha(text2) {
+  return (await blobInfo(text2)).sha;
 }
 async function sha256(text2) {
   return b64u(await subtle().digest("SHA-256", typeof text2 === "string" ? enc.encode(text2) : text2));
@@ -3012,25 +3021,42 @@ function manifest({ base, company }) {
     public: false,
     default_permissions: APP_PERMISSIONS,
     default_events: [],
-    hook_attributes: { url: `${base}/admin/github/events`, active: false }
+    ...base.startsWith("https:") ? { hook_attributes: { url: `${base}/admin/github/events`, active: false } } : {}
   };
 }
+var NOT_REACHED = "Your company's GitHub needs connecting again. Ask your owner.";
+var NOTHING_TO_REMOVE = "Nothing was sent: the files to remove are not in the company Brain.";
 var GitHubError = class extends Error {
   constructor(status, message2) {
     super(message2);
     this.status = status;
   }
 };
+var IN_TREE = { file: 6e4, all: 6e5 };
+function blobCalls(changes) {
+  let room = IN_TREE.all, calls = 0, empty = false;
+  for (const c of changes.filter((x) => typeof x.text === "string").sort((x, y) => x.text.length - y.text.length)) {
+    if (!c.text) empty = true;
+    else if (c.text.length > IN_TREE.file || c.text.length > room) calls += 1;
+    else room -= c.text.length;
+  }
+  return calls + (empty ? 1 : 0);
+}
 function github({ api = "https://api.github.com", fetchImpl = (...a) => fetch(...a), now = () => Date.now() } = {}) {
   const call = async (method, path, { token, jwt, body } = {}) => {
-    const r = await fetchImpl(`${api}${path}`, {
-      method,
-      headers: { accept: "application/vnd.github+json", "x-github-api-version": "2022-11-28", "user-agent": "second-brain-connector", ...token ? { authorization: `token ${token}` } : jwt ? { authorization: `Bearer ${jwt}` } : {}, ...body ? { "content-type": "application/json" } : {} },
-      body: body ? JSON.stringify(body) : void 0,
-      signal: AbortSignal.timeout(15e3)
-    });
+    let r, text2;
+    try {
+      r = await fetchImpl(`${api}${path}`, {
+        method,
+        headers: { accept: "application/vnd.github+json", "x-github-api-version": "2022-11-28", "user-agent": "second-brain-connector", ...token ? { authorization: `token ${token}` } : jwt ? { authorization: `Bearer ${jwt}` } : {}, ...body ? { "content-type": "application/json" } : {} },
+        body: body ? JSON.stringify(body) : void 0,
+        signal: AbortSignal.timeout(15e3)
+      });
+      text2 = r.status === 204 ? "" : await r.text();
+    } catch {
+      throw Object.assign(new GitHubError(503, "GitHub could not be reached"), { said: "GitHub could not be reached. Try again in a minute." });
+    }
     if (r.status === 204) return null;
-    const text2 = await r.text();
     let data = null;
     try {
       data = text2 ? JSON.parse(text2) : null;
@@ -3046,30 +3072,156 @@ function github({ api = "https://api.github.com", fetchImpl = (...a) => fetch(..
     if (!d || !d.id || !d.pem || !d.slug) throw new GitHubError(502, "GitHub did not give the App's key");
     return { id: d.id, slug: d.slug, pem: d.pem, clientId: d.client_id, clientSecret: d.client_secret, webhookSecret: d.webhook_secret, owner: d.owner && d.owner.login };
   }
-  function as(app) {
+  const clients = /* @__PURE__ */ new Map();
+  function as(app, { installedAs = null } = {}) {
+    const id = [app.id, app.org, app.installationId || "", String(app.pem).length, String(app.pem).slice(-48)].join("|");
+    if (!clients.has(id)) {
+      if (clients.size > 3) clients.clear();
+      clients.set(id, clientOf(app));
+    }
+    const c = clients.get(id);
+    if (installedAs) c.installedAs(installedAs);
+    return c;
+  }
+  function clientOf(app) {
     const tokens = /* @__PURE__ */ new Map();
+    const branches = /* @__PURE__ */ new Map();
     let installationId = app.installationId || null;
+    let found = null;
     const jwt = () => appJwt(app.pem, app.id, now());
-    async function installation() {
-      if (installationId) return installationId;
-      const list = await call("GET", "/app/installations", { jwt: await jwt() });
+    const lost = () => Object.assign(new GitHubError(503, `The App is not installed on ${app.org}`), { said: NOT_REACHED, lost: true });
+    async function installation({ fresh = false } = {}) {
+      if (installationId && !fresh) return installationId;
+      let list;
+      try {
+        list = await call("GET", "/app/installations", { jwt: await jwt() });
+      } catch (e) {
+        if (e.status === 404 || e.status === 401) {
+          installationId = null;
+          throw lost();
+        }
+        throw e;
+      }
       const mine = (list || []).find((i) => i.account && i.account.login && i.account.login.toLowerCase() === String(app.org).toLowerCase());
-      if (!mine) throw new GitHubError(404, `The App is not installed on ${app.org} yet`);
-      installationId = mine.id;
+      const now2 = mine ? mine.id : null;
+      if (found && app.installationId && String(now2) !== String(app.installationId)) {
+        try {
+          await found(now2);
+        } catch {
+        }
+      }
+      installationId = now2;
+      if (!mine) throw lost();
       return installationId;
     }
-    async function token({ repos = [], write = false, admin = false, pulls = false } = {}) {
-      const key = JSON.stringify([repos.slice().sort(), write, admin, pulls]);
+    async function token({ repos = [], write = false, admin = false, pulls = false, names = false } = {}) {
+      const key = JSON.stringify([repos.slice().sort(), write, admin, pulls, names]);
       const had = tokens.get(key);
-      if (had && had.until - now() > 12e4) return had.token;
-      const permissions = admin ? { administration: "write", metadata: "read" } : { contents: write ? "write" : "read", metadata: "read", ...pulls ? { pull_requests: write ? "write" : "read" } : {} };
-      const d = await call("POST", `/app/installations/${await installation()}/access_tokens`, { jwt: await jwt(), body: { ...repos.length ? { repositories: repos } : {}, permissions } });
-      tokens.set(key, { token: d.token, until: Date.parse(d.expires_at) || now() + 3e6 });
-      return d.token;
+      if (had && had.token && had.until - now() > 12e4) return had.token;
+      if (had && had.asking) return had.asking;
+      const permissions = names ? { metadata: "read" } : admin ? { administration: "write", metadata: "read" } : { contents: write ? "write" : "read", metadata: "read", ...pulls ? { pull_requests: write ? "write" : "read" } : {} };
+      const asking = (async () => {
+        const ask = async () => {
+          try {
+            return await call("POST", `/app/installations/${await installation()}/access_tokens`, { jwt: await jwt(), body: { ...repos.length ? { repositories: repos } : {}, permissions } });
+          } catch (e) {
+            if (e.status === 401) throw lost();
+            throw e;
+          }
+        };
+        let d = null;
+        try {
+          d = await ask();
+        } catch (e) {
+          if (!(e instanceof GitHubError) || e.status !== 404 && e.status !== 422) throw e;
+          const was = installationId;
+          if (e.status === 404 && await installation({ fresh: true }) !== was) d = await ask();
+          if (!d) {
+            for (const r of repos) if (!await client.exists(r)) throw Object.assign(new GitHubError(404, `${r} is not in ${app.org}`), { gone: r });
+            throw e;
+          }
+        }
+        if (tokens.size > 200) {
+          for (const [k, v] of tokens) if (v.token && v.until <= now()) tokens.delete(k);
+        }
+        tokens.set(key, { token: d.token, until: Date.parse(d.expires_at) || now() + 3e6 });
+        return d.token;
+      })();
+      tokens.set(key, { asking });
+      try {
+        return await asking;
+      } catch (e) {
+        if ((tokens.get(key) || {}).asking === asking) tokens.delete(key);
+        throw e;
+      }
     }
     const at = (repo) => `/repos/${encodeURIComponent(app.org)}/${encodeURIComponent(repo)}`;
-    return {
+    async function head(repo) {
+      const t = await token({ repos: [repo] });
+      const ask = (b) => call("GET", `${at(repo)}/branches/${encodeURIComponent(b)}`, { token: t });
+      let branch = branches.get(repo);
+      let d = null;
+      if (branch) {
+        try {
+          d = await ask(branch);
+        } catch (e) {
+          if (e.status !== 404) throw e;
+          branches.delete(repo);
+        }
+      }
+      if (!d) {
+        branch = (await call("GET", at(repo), { token: t })).default_branch;
+        d = await ask(branch);
+        branches.set(repo, branch);
+      }
+      return { branch, commit: d.commit.sha, tree: d.commit.commit.tree.sha };
+    }
+    async function entries(repo, t, changes, inline = false) {
+      const inTree = /* @__PURE__ */ new Set();
+      let room = IN_TREE.all;
+      for (const c of changes.filter((x) => typeof x.text === "string" && x.text).sort((x, y) => x.text.length - y.text.length)) {
+        if (!inline && (c.text.length > IN_TREE.file || c.text.length > room)) break;
+        room -= c.text.length;
+        inTree.add(c);
+      }
+      const tree = [];
+      let empty = null;
+      for (const c of changes) {
+        if (c.text === null) tree.push({ path: c.path, mode: "100644", type: "blob", sha: null });
+        else if (inTree.has(c)) tree.push({ path: c.path, mode: "100644", type: "blob", content: c.text });
+        else {
+          const blob = c.text === "" && empty ? empty : await call("POST", `${at(repo)}/git/blobs`, { token: t, body: { content: c.text, encoding: "utf-8" } });
+          if (c.text === "") empty = blob;
+          tree.push({ path: c.path, mode: "100644", type: "blob", sha: blob.sha });
+        }
+      }
+      return tree;
+    }
+    const again = (fn, name) => async (...a) => {
+      try {
+        return await fn(...a);
+      } catch (e) {
+        if (!(e instanceof GitHubError)) throw e;
+        if (e.status === 401) {
+          tokens.clear();
+          return fn(...a);
+        }
+        if (e.status === 404 && !e.gone && !e.lost && name !== "exists" && name !== "createRepo" && typeof a[0] === "string" && repoName(a[0])) {
+          let there = true;
+          try {
+            there = await client.exists(a[0]);
+          } catch {
+          }
+          if (!there) e.gone = a[0];
+        }
+        throw e;
+      }
+    };
+    const client = {
       installation,
+      installedAs(fn) {
+        found = fn;
+      },
       token,
       /** Makes a private repository in the company's organisation, with a first commit. Answers its name. */
       async createRepo(name, description) {
@@ -3078,33 +3230,32 @@ function github({ api = "https://api.github.com", fetchImpl = (...a) => fetch(..
         await call("POST", `/orgs/${encodeURIComponent(app.org)}/repos`, { token: t, body: { name, description: String(description || "").slice(0, 300), private: true, auto_init: true, has_issues: false, has_projects: false, has_wiki: false } });
         return name;
       },
+      /**
+       * Whether a repository of that name is in the organisation. Asked with a token that names no repository, so a
+       * name that is not there is answered and never refused; that token opens no file, only names.
+       */
       async exists(repo) {
+        const t = await token({ names: true });
         try {
-          await call("GET", at(repo), { token: await token({ repos: [repo] }) });
+          await call("GET", at(repo), { token: t });
           return true;
         } catch (e) {
           if (e.status === 404) return false;
           throw e;
         }
       },
-      /** The commit the default branch is on, and its tree. */
-      async head(repo) {
-        const t = await token({ repos: [repo] });
-        const r = await call("GET", at(repo), { token: t });
-        const ref = await call("GET", `${at(repo)}/git/ref/heads/${encodeURIComponent(r.default_branch)}`, { token: t });
-        const commit = await call("GET", `${at(repo)}/git/commits/${ref.object.sha}`, { token: t });
-        return { branch: r.default_branch, commit: ref.object.sha, tree: commit.tree.sha };
-      },
+      head,
       /** Every file's path, size and blob id. */
       async files(repo) {
-        const h = await this.head(repo);
+        const h = await head(repo);
         const d = await call("GET", `${at(repo)}/git/trees/${h.tree}?recursive=1`, { token: await token({ repos: [repo] }) });
-        return { commit: h.commit, files: (d.tree || []).filter((x) => x.type === "blob").map((x) => ({ path: x.path, size: x.size, sha: x.sha })), truncated: !!d.truncated };
+        return { commit: h.commit, at: h, files: (d.tree || []).filter((x) => x.type === "blob").map((x) => ({ path: x.path, size: x.size, sha: x.sha })), truncated: !!d.truncated };
       },
       /** One file's text and blob id, or null. */
       async read(repo, path) {
+        const t = await token({ repos: [repo] });
         try {
-          const d = await call("GET", `${at(repo)}/contents/${path.split("/").map(encodeURIComponent).join("/")}`, { token: await token({ repos: [repo] }) });
+          const d = await call("GET", `${at(repo)}/contents/${path.split("/").map(encodeURIComponent).join("/")}`, { token: t });
           if (!d || Array.isArray(d) || d.type !== "file") return null;
           return { text: fromBase64(d.content || ""), sha: d.sha, size: d.size };
         } catch (e) {
@@ -3114,23 +3265,14 @@ function github({ api = "https://api.github.com", fetchImpl = (...a) => fetch(..
       },
       /**
        * Saves several files as one commit: text for a file to write, null for one to delete. With base, the commit is
-       * made only if the branch is still there; otherwise GitHub refuses (409/422) and nothing is changed.
+       * made only if the branch is still there; otherwise GitHub refuses (409/422) and nothing is changed. at: where
+       * files() just found the branch, so it is not asked again; if the branch moved since, GitHub refuses the same way.
        */
-      // inline: each file's text goes in the tree itself, so many files cost the same few calls (a host such as
-      // Cloudflare's free plan allows 50 calls out per request).
-      async commit(repo, changes, message2, { base, inline = false } = {}) {
+      async commit(repo, changes, message2, { base, inline = false, at: known = null } = {}) {
         const t = await token({ repos: [repo], write: true });
-        const h = await this.head(repo);
+        const h = known || await head(repo);
         if (base && base !== h.commit) throw new GitHubError(409, "The Brain changed since it was read");
-        const tree = [];
-        for (const c of changes) {
-          if (c.text === null) tree.push({ path: c.path, mode: "100644", type: "blob", sha: null });
-          else if (inline) tree.push({ path: c.path, mode: "100644", type: "blob", content: c.text });
-          else {
-            const blob = await call("POST", `${at(repo)}/git/blobs`, { token: t, body: { content: c.text, encoding: "utf-8" } });
-            tree.push({ path: c.path, mode: "100644", type: "blob", sha: blob.sha });
-          }
-        }
+        const tree = await entries(repo, t, changes, inline);
         const newTree = await call("POST", `${at(repo)}/git/trees`, { token: t, body: { base_tree: h.tree, tree } });
         const commit = await call("POST", `${at(repo)}/git/commits`, { token: t, body: { message: String(message2).slice(0, 200), tree: newTree.sha, parents: [h.commit] } });
         await call("PATCH", `${at(repo)}/git/refs/heads/${encodeURIComponent(h.branch)}`, { token: t, body: { sha: commit.sha, force: false } });
@@ -3138,25 +3280,36 @@ function github({ api = "https://api.github.com", fetchImpl = (...a) => fetch(..
       },
       /**
        * A suggestion to the company Brain: the changes on a branch of their own, and a pull request the owner or an
-       * admin approves on the admin page. Answers its number.
+       * admin approves on the admin page. Answers its number, and whether it waits (open).
+       *
+       * resumed: this suggestion may have been sent before, by a step that was cut off (the move of the Brains). Its
+       * pull request, when one is there for its branch, is answered as it is and nothing is sent twice; a branch that
+       * was left without one is used again.
        */
-      async suggest(repo, changes, { title, body, branch }) {
+      async suggest(repo, changes, { title, body, branch, resumed = false }) {
         const t = await token({ repos: [repo], write: true, pulls: true });
-        const h = await this.head(repo);
-        await call("POST", `${at(repo)}/git/refs`, { token: t, body: { ref: `refs/heads/${branch}`, sha: h.commit } });
-        const tree = [];
-        for (const c of changes) {
-          if (c.text === null) tree.push({ path: c.path, mode: "100644", type: "blob", sha: null });
-          else {
-            const blob = await call("POST", `${at(repo)}/git/blobs`, { token: t, body: { content: c.text, encoding: "utf-8" } });
-            tree.push({ path: c.path, mode: "100644", type: "blob", sha: blob.sha });
-          }
+        const h = await head(repo);
+        if (changes.some((c) => c.text === null)) {
+          const d = await call("GET", `${at(repo)}/git/trees/${h.tree}?recursive=1`, { token: t });
+          const there = new Set((d.tree || []).map((x) => x.path));
+          if (!d.truncated) changes = changes.filter((c) => c.text !== null || there.has(c.path));
+          if (!changes.length) throw Object.assign(new GitHubError(422, "Nothing to change"), { said: NOTHING_TO_REMOVE, nothing: true });
         }
+        let left = false;
+        try {
+          await call("POST", `${at(repo)}/git/refs`, { token: t, body: { ref: `refs/heads/${branch}`, sha: h.commit } });
+        } catch (e) {
+          if (!resumed || e.status !== 422) throw e;
+          const had = await call("GET", `${at(repo)}/pulls?state=all&head=${encodeURIComponent(`${app.org}:${branch}`)}&per_page=1`, { token: t });
+          if (had && had[0]) return { number: had[0].number, open: had[0].state === "open" };
+          left = true;
+        }
+        const tree = await entries(repo, t, changes);
         const newTree = await call("POST", `${at(repo)}/git/trees`, { token: t, body: { base_tree: h.tree, tree } });
         const commit = await call("POST", `${at(repo)}/git/commits`, { token: t, body: { message: String(title).slice(0, 200), tree: newTree.sha, parents: [h.commit] } });
-        await call("PATCH", `${at(repo)}/git/refs/heads/${encodeURIComponent(branch)}`, { token: t, body: { sha: commit.sha, force: false } });
+        await call("PATCH", `${at(repo)}/git/refs/heads/${encodeURIComponent(branch)}`, { token: t, body: { sha: commit.sha, force: left } });
         const pr = await call("POST", `${at(repo)}/pulls`, { token: t, body: { title: String(title).slice(0, 200), body: String(body || "").slice(0, 4e3), head: branch, base: h.branch } });
-        return { number: pr.number };
+        return { number: pr.number, open: true };
       },
       /** The open suggestions: number, title, branch and when. */
       async suggestions(repo) {
@@ -3177,7 +3330,7 @@ function github({ api = "https://api.github.com", fetchImpl = (...a) => fetch(..
       /** Puts the files back as they were at an earlier commit, as a new commit on top (nothing is rewritten). */
       async restoreTree(repo, commitSha, message2) {
         const t = await token({ repos: [repo], write: true });
-        const h = await this.head(repo);
+        const h = await head(repo);
         const old = await call("GET", `${at(repo)}/git/commits/${encodeURIComponent(commitSha)}`, { token: t });
         const commit = await call("POST", `${at(repo)}/git/commits`, { token: t, body: { message: String(message2).slice(0, 200), tree: old.tree.sha, parents: [h.commit] } });
         await call("PATCH", `${at(repo)}/git/refs/heads/${encodeURIComponent(h.branch)}`, { token: t, body: { sha: commit.sha, force: false } });
@@ -3189,6 +3342,8 @@ function github({ api = "https://api.github.com", fetchImpl = (...a) => fetch(..
         return (d || []).map((c) => ({ commit: c.sha, at: c.commit && c.commit.committer && c.commit.committer.date, message: c.commit && String(c.commit.message).split("\n")[0].slice(0, 120) }));
       }
     };
+    for (const [name, fn] of Object.entries(client)) if (name !== "token" && name !== "installation" && name !== "installedAs") client[name] = again(fn, name);
+    return client;
   }
   return { convert, as };
 }
@@ -3249,12 +3404,16 @@ function brains({ gh, settings }) {
   async function read(person, path, which = "mine") {
     const p = brainPath(path);
     if (!p) return { problem: "That is not a place in a Brain." };
-    const f = await gh.read(repoOf(person, which), p);
-    if (!f) return { problem: "No such file.", missing: true };
+    const repo = repoOf(person, which);
+    const f = await gh.read(repo, p);
+    if (!f) {
+      if (!await gh.exists(repo)) throw Object.assign(new GitHubError(404, `${repo} is not there`), { gone: repo });
+      return { problem: "No such file.", missing: true };
+    }
     if (f.size > MOST_FILE) return { problem: "That file is too large to read here." };
     return { which, path: p, text: f.text, sha: f.sha };
   }
-  async function save(person, changes, message2, base) {
+  async function save(person, changes, message2, base, { read: read2 = false } = {}) {
     if (!Array.isArray(changes) || !changes.length) return { problem: "Name at least one file to save." };
     if (changes.length > MOST_FILES) return { problem: `Save at most ${MOST_FILES} files at once.` };
     const out = [];
@@ -3263,17 +3422,41 @@ function brains({ gh, settings }) {
       if (!p) return { problem: `${String(c && c.path).slice(0, 80)} is not a place in a Brain.` };
       if (c.text !== null && typeof c.text !== "string") return { problem: `Give ${p} its text, or null to delete it.` };
       if (typeof c.text === "string" && new TextEncoder().encode(c.text).length > MOST_FILE) return { problem: `${p} is too large.` };
-      out.push({ path: p, text: c.text });
+      out.push({ path: p, text: c.text, sha: typeof c.sha === "string" ? c.sha : null });
     }
+    const files = out.map((c) => ({ path: c.path, text: c.text }));
     try {
-      const r = await gh.commit(person.repo, out, String(message2 || "Save from Second Brain").slice(0, 200), { base });
-      return { saved: out.map((c) => c.path), commit: r.commit };
+      for (let attempt = 0; read2 && attempt < 3; attempt++) {
+        const now = await gh.files(person.repo);
+        const changed = base === now.commit ? [] : notAsRead(out, now.files);
+        if (changed.length) return { conflict: true, changed, problem: changedText(changed) };
+        try {
+          const r2 = await gh.commit(person.repo, files, String(message2 || "Save from Second Brain").slice(0, 200), { base: now.commit, at: now.at });
+          return { saved: files.map((c) => c.path), commit: r2.commit };
+        } catch (e) {
+          if (e.status !== 409 && e.status !== 422 || attempt === 2) throw e;
+        }
+      }
+      const r = await gh.commit(person.repo, files, String(message2 || "Save from Second Brain").slice(0, 200), { base });
+      return { saved: files.map((c) => c.path), commit: r.commit };
     } catch (e) {
       if (e.status === 409 || e.status === 422) return { conflict: true, problem: "The Brain changed since it was read. Read it again, then save." };
       throw e;
     }
   }
-  return { ensurePerson, ensureCompany, list, read, save, repoOf };
+  const notAsRead = (changes, held2) => {
+    const now = new Map(held2.map((f) => [f.path, f.sha]));
+    return changes.filter((c) => c.text !== null && now.has(c.path) && now.get(c.path) !== (typeof c.sha === "string" ? c.sha : null)).map((c) => c.path);
+  };
+  const changedText = (changed) => {
+    const [is, it] = changed.length === 1 ? ["is", "it"] : ["are", "them"];
+    return `Not saved, and nothing changed: ${changed.join(", ")} ${is} already in the Brain and changed since you read ${it}, or you have not read ${it}. Read each with brain_read, make your change in the text it gives, and save again with the sha it gave for that file.`;
+  };
+  async function unread(person, changes) {
+    const changed = notAsRead(changes.map((c) => ({ ...c, path: brainPath(c.path) })), (await gh.files(person.repo)).files);
+    return changed.length ? { conflict: true, changed, problem: changedText(changed) } : null;
+  }
+  return { ensurePerson, ensureCompany, list, read, save, unread, repoOf };
 }
 
 // ../brain/company-setup.mjs
@@ -3406,6 +3589,305 @@ function preparedPerson(setup, member, others = []) {
 }
 function setupFor(setup, me) {
   return setup.prepared ? { ...setup, prepared: { ...setup.prepared, people: me ? [me] : [] } } : setup;
+}
+
+// email.mjs
+function resendEmail({ key, from, fetchImpl = (...a) => fetch(...a) }) {
+  if (!key || !from) return null;
+  return {
+    from,
+    async send({ to, subject, text: text2 }) {
+      const r = await fetchImpl("https://api.resend.com/emails", { method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, body: JSON.stringify({ from, to: [to], subject, text: text2 }), signal: AbortSignal.timeout(1e4) });
+      if (!r.ok) throw new Error(`Resend answered ${r.status}`);
+    }
+  };
+}
+
+// kept.mjs
+var KEPT = { files: 8e3, row: 18e5 };
+var HOUR = 36e5;
+var HEAD = (b) => `kepthead:${b}`;
+var TREE = (b, commit) => `kepttree:${b}:${commit}`;
+var FILE = (b, id) => `keptfile:${b}:${id}`;
+var pad = (n) => String(n).padStart(7, "0");
+var ASK = (b, n) => `keptask:${b}:${pad(n)}`;
+var ASKTEXT = (b, n, i) => `keptasktext:${b}:${pad(n)}:${i}`;
+var COUNT = (b) => `keptasks:${b}`;
+var hex = (bytes) => [...globalThis.crypto.getRandomValues(new Uint8Array(bytes))].map((x) => x.toString(16).padStart(2, "0")).join("");
+var idOf = (now, bytes) => `${Math.floor(now / 1e3).toString(16).padStart(8, "0")}${hex(bytes)}`;
+var madeAt = (id) => parseInt(String(id).slice(0, 8), 16) * 1e3;
+var plain2 = (t) => !t.includes("\0") && (typeof t.isWellFormed === "function" ? t.isWellFormed() : !/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/.test(t));
+var held = (text2) => plain2(text2) ? { text: text2 } : { b64: toBase64(text2) };
+var textOf = (r) => r ? typeof r.text === "string" ? r.text : fromBase64(r.b64 || "") : null;
+var KeptError = class extends GitHubError {
+  constructor(status, message2, said = null, extra = {}) {
+    super(status, message2);
+    this.said = said;
+    this.kept = true;
+    Object.assign(this, extra);
+  }
+};
+var noBrain = (b) => new KeptError(404, `No Brain named ${b} is kept here`, "That Brain is not there yet. Ask your owner.", { noBrain: true });
+var moved = () => new KeptError(409, "The Brain changed since it was read", null);
+var tooMuch = (what) => new KeptError(413, "More than a Brain kept on the connector holds", `${what} Ask your owner to connect GitHub, which holds more.`);
+function kept({ store, now = () => Date.now() }) {
+  const head = async (b) => {
+    const h = repoName(b) ? await store.get(HEAD(b)) : null;
+    if (!h || h.moved || h.gone) throw noBrain(b);
+    return h;
+  };
+  async function look(b) {
+    for (let tries = 0; tries < 3; tries++) {
+      const h = await head(b);
+      const t = await store.get(TREE(b, h.at));
+      if (t) return { commit: h.at, files: t.files };
+    }
+    throw new KeptError(503, "The Brain kept moving", "Your Brain was being saved. Try again in a minute.");
+  }
+  const listed = (files) => Object.entries(files).map(([path, [sha, size2]]) => ({ path, sha, size: size2 })).sort((x, y) => x.path < y.path ? -1 : 1);
+  async function after(b, files, changes) {
+    const next = { ...files };
+    const add = [];
+    for (const c of changes) {
+      if (c.text === null) {
+        delete next[c.path];
+        continue;
+      }
+      const { sha, size: size2 } = await blobInfo(c.text);
+      if (next[c.path] && next[c.path][0] === sha) continue;
+      const record = held(c.text);
+      if (size2 + (JSON.stringify(record).length - c.text.length) > KEPT.row) throw tooMuch(`${c.path} is too large for a Brain kept on your connector.`);
+      const id = idOf(now(), 8);
+      add.push([FILE(b, id), record]);
+      next[c.path] = [sha, size2, id];
+    }
+    if (Object.keys(next).length > KEPT.files || JSON.stringify(next).length > KEPT.row) throw tooMuch("This Brain holds more files than a connector keeps.");
+    return { next, add };
+  }
+  const idsOf = (files) => Object.values(files).map((f) => f[2]);
+  async function finish(b, number) {
+    const s = await store.take(ASK(b, Number(number)));
+    if (!s) throw new KeptError(404, "No such suggestion");
+    await store.drop(`keptasktext:${b}:${pad(s.number)}:`);
+  }
+  const client = {
+    async exists(b) {
+      const h = repoName(b) ? await store.get(HEAD(b)) : null;
+      return !!h && !h.moved && !h.gone;
+    },
+    /** Starts an empty Brain. Refused when one of that name is here, or was and has moved to GitHub. */
+    async createRepo(b) {
+      if (!repoName(b)) throw new KeptError(400, "Not a Brain name");
+      const commit = idOf(now(), 16);
+      await store.put(TREE(b, commit), { files: {} });
+      if (!await store.swap(HEAD(b), null, { at: commit })) {
+        await store.del(TREE(b, commit));
+        throw new KeptError(422, `A Brain named ${b} is already here`);
+      }
+      return b;
+    },
+    async head(b) {
+      const h = await head(b);
+      return { branch: "main", commit: h.at };
+    },
+    /** Every file's path, size and Git id. `at` carries what was read, so a save that follows reads nothing again. */
+    async files(b) {
+      const l = await look(b);
+      return { commit: l.commit, at: l, files: listed(l.files), truncated: false };
+    },
+    /** One file's text, Git id and size, or null. */
+    async read(b, path) {
+      for (let tries = 0; tries < 3; tries++) {
+        const l = await look(b);
+        const f = l.files[path];
+        if (!f) return null;
+        const r = await store.get(FILE(b, f[2]));
+        if (r) return { text: textOf(r), sha: f[0], size: f[1] };
+      }
+      throw new KeptError(503, "The Brain kept moving", "Your Brain was being saved. Try again in a minute.");
+    },
+    /** The texts of several files at once, by path: for the move to GitHub and the workspace download. */
+    async texts(b, paths) {
+      for (let tries = 0; tries < 3; tries++) {
+        const l = await look(b);
+        const there = paths.filter((p) => l.files[p]);
+        const got = await store.getMany(there.map((p) => FILE(b, l.files[p][2])));
+        if (got.every(Boolean)) return { commit: l.commit, files: there.map((p, i) => ({ path: p, text: textOf(got[i]), sha: l.files[p][0] })) };
+      }
+      throw new KeptError(503, "The Brain kept moving", "Your Brain was being saved. Try again in a minute.");
+    },
+    /**
+     * Saves several files as one change: text for a file to write, null for one to delete. With base, only when the
+     * Brain is still on that commit. Answers 409, with nothing changed, when another save moved the Brain on first.
+     */
+    async commit(b, changes, message2, { base, at: known = null } = {}) {
+      const was = known && known.files ? known : await look(b);
+      if (base && base !== was.commit) throw moved();
+      const { next, add } = await after(b, was.files, changes);
+      const keep = new Set(idsOf(next));
+      const gone = idsOf(was.files).filter((id) => !keep.has(id));
+      if (!add.length && !gone.length) return { commit: was.commit };
+      const commit = idOf(now(), 16);
+      await store.putMany([...add, [TREE(b, commit), { files: next }]]);
+      if (!await store.swap(HEAD(b), { at: was.commit }, { at: commit })) {
+        await store.delMany([TREE(b, commit), ...add.map(([k]) => k)]);
+        throw moved();
+      }
+      await store.delMany([TREE(b, was.commit), ...gone.map((id) => FILE(b, id))]);
+      return { commit };
+    },
+    /** A suggestion to the company Brain: its texts wait here until the owner or an admin approves or declines. */
+    async suggest(b, changes, { title, body, branch }) {
+      await head(b);
+      for (const c of changes) if (typeof c.text === "string" && new TextEncoder().encode(JSON.stringify(held(c.text))).length > KEPT.row) throw tooMuch(`${c.path} is too large for a Brain kept on your connector.`);
+      let number = 0;
+      for (let tries = 0; tries < 20 && !number; tries++) {
+        const c = await store.get(COUNT(b));
+        if (await store.swap(COUNT(b), c, { n: (c && c.n || 0) + 1 })) number = (c && c.n || 0) + 1;
+      }
+      if (!number) throw new KeptError(503, "Suggestions kept arriving", "That did not go through. Try again in a minute.");
+      const texts = changes.map((c, i) => [c, i]).filter(([c]) => typeof c.text === "string");
+      await store.putMany([...texts.map(([c, i]) => [ASKTEXT(b, number, i), held(c.text)]), [ASK(b, number), { number, title: String(title).slice(0, 200), body: String(body || "").slice(0, 4e3), branch: branch || null, at: new Date(now()).toISOString(), files: changes.map((c) => ({ path: c.path, gone: c.text === null })) }]]);
+      const h = await store.get(HEAD(b));
+      if ((!h || h.moved || h.gone) && await store.take(ASK(b, number))) {
+        await store.drop(`keptasktext:${b}:${pad(number)}:`);
+        throw noBrain(b);
+      }
+      return { number, here: true };
+    },
+    async suggestions(b) {
+      await head(b);
+      return (await store.list(`keptask:${b}:`)).map(({ value: s }) => ({ number: s.number, title: s.title, branch: s.branch, at: s.at, body: String(s.body || "").slice(0, 1e3), here: true }));
+    },
+    /** The files a suggestion changes, by name, against the Brain as it is now. */
+    async suggestionFiles(b, number) {
+      const s = await store.get(ASK(b, Number(number)));
+      if (!s) throw new KeptError(404, "No such suggestion");
+      const l = await look(b);
+      return s.files.map((f) => ({ path: f.path, status: f.gone ? "removed" : l.files[f.path] ? "modified" : "added", additions: 0, deletions: 0 }));
+    },
+    /** One suggestion with its texts, as suggest() took it: for approving it, and for sending it on to GitHub. */
+    async suggestion(b, number) {
+      const s = await store.get(ASK(b, Number(number)));
+      if (!s) return null;
+      const texts = await store.getMany(s.files.map((f, i) => ASKTEXT(b, s.number, i)));
+      return { ...s, changes: s.files.map((f, i) => f.gone ? { path: f.path, text: null } : texts[i] ? { path: f.path, text: textOf(texts[i]) } : null).filter(Boolean) };
+    },
+    async approve(b, number) {
+      const s = await client.suggestion(b, number);
+      if (!s) throw new KeptError(404, "No such suggestion");
+      for (let tries = 0; ; tries++) {
+        const l = await look(b);
+        const changes = s.changes.filter((c) => c.text !== null || l.files[c.path]);
+        try {
+          await client.commit(b, changes, s.title, { base: l.commit, at: l });
+          break;
+        } catch (e) {
+          if (e.status !== 409 || tries === 2) throw e;
+        }
+      }
+      await finish(b, number);
+    },
+    /** Never one of a Brain that has moved to GitHub: what waited for it is sent on there. */
+    async decline(b, number) {
+      await head(b);
+      await finish(b, number);
+    }
+  };
+  async function all() {
+    return (await store.list("kepthead:")).map(({ key, value }) => ({ brain: key.slice("kepthead:".length), commit: value.at, moved: !!value.moved, gone: !!value.gone }));
+  }
+  async function trees() {
+    for (let tries = 0; tries < 3; tries++) {
+      const heads = (await all()).filter((x) => !x.moved && !x.gone);
+      const got = await store.getMany(heads.map((x) => TREE(x.brain, x.commit)));
+      if (got.every(Boolean)) return heads.map((x, i) => ({ brain: x.brain, commit: x.commit, files: got[i].files }));
+    }
+    throw new KeptError(503, "The Brains kept moving", "A Brain was being saved. Try again in a minute.");
+  }
+  const textsOf = async (list) => (await store.getMany(list.map(([b, id]) => FILE(b, id)))).map(textOf);
+  async function restore(brains2, { fresh = false, clear = async () => {
+  } } = {}) {
+    const names = Object.keys(brains2).filter((b) => repoName(b));
+    if (!names.length) {
+      if (fresh) await clear();
+      return { brains: 0, files: 0 };
+    }
+    const heads = fresh ? names.map(() => null) : await store.getMany(names.map(HEAD));
+    const live = names.map((b, i) => heads[i] && !heads[i].moved && !heads[i].gone ? TREE(b, heads[i].at) : null);
+    const had = await store.getMany(live.filter(Boolean));
+    const put = [], next = [], gone = [];
+    let at = 0, files = 0;
+    for (const [i, b] of names.entries()) {
+      const was = live[i] ? (had[at++] || {}).files || {} : {};
+      const made2 = await after(b, was, Object.entries(brains2[b]).map(([path, text2]) => ({ path, text: text2 })));
+      const commit = idOf(now(), 16);
+      put.push(...made2.add, [TREE(b, commit), { files: made2.next }]);
+      next.push([HEAD(b), { at: commit }]);
+      const keep = new Set(idsOf(made2.next));
+      if (live[i]) gone.push(live[i], ...idsOf(was).filter((id) => !keep.has(id)).map((id) => FILE(b, id)));
+      files += made2.add.length;
+    }
+    if (fresh) await clear();
+    await store.putMany(put);
+    await store.putMany(next);
+    if (gone.length) await store.delMany(gone);
+    return { brains: names.length, files };
+  }
+  const markMoved = (b, commit) => store.swap(HEAD(b), { at: commit }, { at: commit, moved: true });
+  async function takeSuggestion(b, number) {
+    const s = await client.suggestion(b, number);
+    if (!s || !await store.take(ASK(b, s.number))) return null;
+    await store.drop(`keptasktext:${b}:${pad(s.number)}:`);
+    return s;
+  }
+  const waiting = async (b) => (await store.list(`keptask:${b}:`)).map(({ value }) => value.number);
+  async function forget(b) {
+    if (!b) return store.drop("kept");
+    for (const prefix of [`kepttree:${b}:`, `keptfile:${b}:`, `keptask:${b}:`, `keptasktext:${b}:`]) await store.drop(prefix);
+    await store.del(COUNT(b));
+  }
+  async function remove(b) {
+    const h = repoName(b) ? await store.get(HEAD(b)) : null;
+    if (!h) return;
+    if (!h.gone) await store.put(HEAD(b), { ...h, gone: true });
+    await forget(b);
+    await store.del(HEAD(b));
+  }
+  async function tidy({ most = 6 } = {}) {
+    const every = await all();
+    const half = every.find((x) => x.gone);
+    if (half) await remove(half.brain);
+    const brains2 = every.filter((x) => !x.moved && !x.gone).map((x) => x.brain);
+    if (!brains2.length) return { tidied: 0 };
+    const last = (await store.get("kepttidy") || {}).last || "";
+    const from = Math.max(0, brains2.findIndex((x) => x > last));
+    const turn = [...brains2.slice(from), ...brains2.slice(0, from)].slice(0, most);
+    let dropped = 0;
+    for (const b of turn) {
+      let l;
+      try {
+        l = await look(b);
+      } catch {
+        continue;
+      }
+      const live = new Set(idsOf(l.files));
+      const old = (id) => now() - madeAt(id) > HOUR;
+      const trees2 = (await store.keys(`kepttree:${b}:`)).filter((k) => {
+        const c = k.slice(TREE(b, "").length);
+        return c !== l.commit && old(c);
+      });
+      const files = (await store.keys(`keptfile:${b}:`)).filter((k) => {
+        const id = k.slice(FILE(b, "").length);
+        return !live.has(id) && old(id);
+      });
+      if (trees2.length || files.length) await store.delMany([...trees2, ...files]);
+      dropped += trees2.length + files.length;
+    }
+    await store.put("kepttidy", { last: turn[turn.length - 1] });
+    return { tidied: turn.length, dropped };
+  }
+  return { client, all, trees, textsOf, restore, markMoved, takeSuggestion, waiting, forget, remove, tidy };
 }
 
 // envelope.mjs
@@ -3551,12 +4033,13 @@ table{width:100%;border-collapse:collapse;margin:0 0 14px}th,td{text-align:left;
 th{font-size:13px;color:var(--muted);font-weight:600}
 .tag{display:inline-block;padding:2px 8px;font-size:12px;border:1px solid var(--line)}
 .state{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0 0 14px}.state b{font-weight:700}
-.dot{display:inline-block;width:9px;height:9px;margin-right:6px;background:var(--ok)}.dot.no{background:var(--warn)}
+.dot{display:inline-block;width:9px;height:9px;margin-right:6px;background:var(--ok)}.dot.no{background:var(--warn)}.dot.off{background:var(--line)}
 code{font:13px ui-monospace,Menlo,Consolas,monospace;word-break:break-all}
+pre{font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--panel);padding:18px 16px;margin:0 0 16px}
 @media (max-width:620px){h1{font-size:25px}table thead{display:none}table,tbody,tr,td{display:block;width:100%}tr{border-bottom:1px solid var(--line);padding:8px 0}td{border:0;padding:3px 0}}
 `;
-function layout({ company, title, body, narrow = false }) {
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${esc(title)}</title><style>${CSS}</style></head><body><header>${company ? `<span class="brand">${esc(company)}</span><span class="rule"></span><span class="prod">SECOND BRAIN</span>` : '<span class="brand">Second Brain</span>'}</header><main${narrow ? ' class="narrow"' : ""}>${body}</main></body></html>`;
+function layout({ company, title, body, narrow = false, refresh: refresh2 = null }) {
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">${refresh2 ? `<meta http-equiv="refresh" content="${Number(refresh2.after) || 1};url=${esc(refresh2.to)}">` : ""}<title>${esc(title)}</title><style>${CSS}</style></head><body><header>${company ? `<span class="brand">${esc(company)}</span><span class="rule"></span><span class="prod">SECOND BRAIN</span>` : '<span class="brand">Second Brain</span>'}</header><main${narrow ? ' class="narrow"' : ""}>${body}</main></body></html>`;
 }
 var message = (m) => m ? `<p class="msg ${m.ok ? "ok" : "err"}" role="${m.ok ? "status" : "alert"}">${esc(m.text)}</p>` : "";
 var hidden = (fields) => Object.entries(fields).map(([k, v]) => `<input type="hidden" name="${esc(k)}" value="${esc(v)}">`).join("");
@@ -3567,7 +4050,9 @@ var copyText = (id, value) => `<div class="copy"><textarea id="${esc(id)}" reado
 var ROLES = ["owner", "admin", "member"];
 var STATUSES = ["invited", "active", "removed"];
 var DAY = 864e5;
-var LIMITS = { invite: 14 * DAY, browser: 30 * DAY, refresh: 60 * DAY, access: 10 * 6e4, code: 5 * 6e4, signin: 15 * 6e4 };
+var LIMITS = { invite: 14 * DAY, browser: 30 * DAY, refresh: 60 * DAY, access: 10 * 6e4, code: 5 * 6e4, signin: 15 * 6e4, handSignin: DAY };
+var WAYS = [...FLAVORS, "both"];
+var wayAllowed = (licence, way) => !!licence && (way === "both" ? FLAVORS.every((f) => licence.flavors.includes(f)) : licence.flavors.includes(way));
 var clean = (v, n) => typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, " ").replace(/\s+/g, " ").trim().slice(0, n) : "";
 var emailOf = (v) => {
   const e = clean(v, 200).toLowerCase();
@@ -3594,13 +4079,28 @@ function workspace(store, { now = () => Date.now() } = {}) {
   async function audit(by, what, about = null) {
     await store.put(key("audit", `${new Date(now()).toISOString()}-${randomToken(4)}`), { at: new Date(now()).toISOString(), by: by || null, what, about });
   }
+  async function amend(id, change2) {
+    for (let tries = 0; tries < 8; tries++) {
+      const was = await person(id);
+      if (!was) return null;
+      const next = JSON.parse(JSON.stringify(was));
+      if (change2(next) === false) return was;
+      if (await store.swap(key("person", id), was, next)) return next;
+    }
+    throw new Error("A person's record kept changing");
+  }
+  async function endFor(id, kinds) {
+    const gone = [];
+    for (const kind of kinds) for (const r of await store.list(kind)) if (r.value.person === id) gone.push(r.key);
+    if (gone.length) await store.delMany(gone);
+  }
   async function add({ name, email, role = "member", flavor, by, licence, repo, status = "invited", shown = true }) {
     const n = clean(name, 80), e = emailOf(email);
     if (!n) return { problem: "Type their name." };
     if (!e) return { problem: "Type an email address." };
     if (!ROLES.includes(role)) return { problem: "Pick a role." };
     if (!licence) return { problem: "Paste the company licence first." };
-    if (!licence.flavors.includes(flavor)) return { problem: `The licence does not include ${flavor}.` };
+    if (!wayAllowed(licence, flavor)) return { problem: "Your licence does not include that way of working." };
     if (await byEmail(e)) return { problem: `${e} is already in the workspace.` };
     const all = await people();
     if (role === "owner" && all.some((p2) => p2.role === "owner" && p2.status !== "removed")) return { problem: "The workspace has an owner." };
@@ -3608,92 +4108,112 @@ function workspace(store, { now = () => Date.now() } = {}) {
     if (counts && seatsTaken(licence, all) >= licence.seats) return { problem: `All ${licence.seats} seats are taken. Remove someone, or buy more seats.`, full: true };
     let id = slugOf(n), i = 1;
     while (all.some((p2) => p2.id === id)) id = `${slugOf(n)}-${++i}`;
-    const p = { id, name: n, email: e, role, flavor, status, repo: repo || null, epoch: 1, created: new Date(now()).toISOString(), joined: status === "active" ? new Date(now()).toISOString() : null, removed: null, by: by || null };
-    await store.put(key("person", id), p);
+    let p = null;
+    for (let tries = 0; tries < 20 && !p; tries++) {
+      const made2 = { id, name: n, email: e, role, flavor, status, repo: repo || null, epoch: 1, created: new Date(now()).toISOString(), joined: status === "active" ? new Date(now()).toISOString() : null, removed: null, by: by || null };
+      if (await store.swap(key("person", id), null, made2)) p = made2;
+      else id = `${slugOf(n)}-${++i}`;
+    }
+    if (!p) return { problem: "That did not go through. Try again in a minute." };
     await audit(by, `added ${role}`, id);
     return { person: p, invite: status === "invited" ? await invite(p.id, { shown }) : null };
   }
   async function invite(id, { shown = true } = {}) {
     const p = await person(id);
     if (!p || p.status === "removed") return null;
-    for (const r of await store.list("invite:")) if (r.value.person === id) await store.del(r.key);
+    await endFor(id, ["invite:"]);
     const token = randomToken();
     await store.put(key("invite", await hashed(token)), { person: id, shown, exp: now() + LIMITS.invite });
     return token;
   }
-  async function redeem(token, kind = "invite") {
+  async function take(token, kind = "invite") {
     if (typeof token !== "string" || token.length < 20 || token.length > 100) return null;
     const r = await store.take(key(kind, await hashed(token)));
     if (!r || r.exp <= now()) return null;
-    const p = await person(r.person);
+    let joined = false;
+    const p = await amend(r.person, (x) => {
+      if (x.status !== "invited") return false;
+      x.status = "active";
+      x.joined = new Date(now()).toISOString();
+      if (r.shown) x.unconfirmed = true;
+      joined = true;
+    });
     if (!p || p.status === "removed") return null;
-    if (p.status === "invited") {
-      p.status = "active";
-      p.joined = new Date(now()).toISOString();
-      if (r.shown) p.unconfirmed = true;
-      await store.put(key("person", p.id), p);
-      await audit(p.id, "joined", p.id);
-    }
-    return p;
+    if (joined) await audit(p.id, "joined", p.id);
+    else if (kind === "signin" && r.shown) await audit(p.id, "signed in with a link passed on by hand", p.id);
+    return { person: p, shown: !!r.shown };
   }
+  const redeem = async (token, kind = "invite") => (await take(token, kind) || {}).person || null;
   async function confirm(p) {
     if (!p.unconfirmed) return p;
-    p.unconfirmed = false;
-    p.epoch += 1;
-    await store.put(key("person", p.id), p);
-    for (const kind of ["browser:", "refresh:"]) for (const r of await store.list(kind)) if (r.value.person === p.id) await store.del(r.key);
+    let did = false;
+    const proved = await amend(p.id, (x) => {
+      if (!x.unconfirmed) return false;
+      x.unconfirmed = false;
+      x.epoch += 1;
+      did = true;
+    });
+    if (!proved || !did) return proved || p;
+    await endFor(p.id, ["browser:", "refresh:"]);
     await audit(p.id, "confirmed by email: earlier sign-ins ended", p.id);
-    return p;
+    return proved;
   }
-  async function signInLink(id) {
+  async function signInLink(id, { shown = false, by = null } = {}) {
     const p = await person(id);
     if (!p || p.status !== "active") return null;
     const token = randomToken();
-    await store.put(key("signin", await hashed(token)), { person: id, exp: now() + LIMITS.signin });
+    await store.put(key("signin", await hashed(token)), { person: id, shown, exp: now() + (shown ? LIMITS.handSignin : LIMITS.signin) });
+    if (shown) await amend(id, (x) => {
+      x.handLink = { at: new Date(now()).toISOString(), by };
+    });
     return token;
   }
   async function remove(id, by) {
     const p = await person(id);
     if (!p || p.status === "removed") return { problem: "Not in the workspace." };
     if (p.role === "owner") return { problem: "The owner cannot be removed. Make someone else the owner first." };
-    p.status = "removed";
-    p.removed = new Date(now()).toISOString();
-    p.epoch += 1;
-    await store.put(key("person", id), p);
-    for (const kind of ["invite:", "signin:", "browser:", "refresh:", "draft:"]) for (const r of await store.list(kind)) if (r.value.person === id) await store.del(r.key);
+    const gone = await amend(id, (x) => {
+      if (x.status === "removed" || x.role === "owner") return false;
+      x.status = "removed";
+      x.removed = new Date(now()).toISOString();
+      x.epoch += 1;
+    });
+    if (!gone) return { problem: "Not in the workspace." };
+    if (gone.status !== "removed") return { problem: "The owner cannot be removed. Make someone else the owner first." };
+    await endFor(id, ["invite:", "signin:", "browser:", "refresh:", "draft:"]);
     await audit(by, "removed", id);
-    return { person: p };
+    return { person: gone };
   }
   async function change(id, fields, by) {
     const p = await person(id);
     if (!p || p.status === "removed") return { problem: "Not in the workspace." };
-    if (fields.role !== void 0) {
-      if (!ROLES.includes(fields.role) || fields.role === "owner" || p.role === "owner") return { problem: "That role cannot be given here." };
-      p.role = fields.role;
-    }
-    if (fields.flavor !== void 0) {
-      if (!FLAVORS.includes(fields.flavor)) return { problem: "Pick a way of working." };
-      p.flavor = fields.flavor;
-    }
-    await store.put(key("person", id), p);
+    if (fields.role !== void 0 && (!ROLES.includes(fields.role) || fields.role === "owner" || p.role === "owner")) return { problem: "That role cannot be given here." };
+    if (fields.flavor !== void 0 && !WAYS.includes(fields.flavor)) return { problem: "Pick a way of working." };
+    const next = await amend(id, (x) => {
+      if (x.status === "removed" || fields.role !== void 0 && x.role === "owner") return false;
+      if (fields.role !== void 0) x.role = fields.role;
+      if (fields.flavor !== void 0) x.flavor = fields.flavor;
+    });
+    if (!next || next.status === "removed") return { problem: "Not in the workspace." };
     await audit(by, `changed ${Object.keys(fields).join(" and ")}`, id);
-    return { person: p };
+    return { person: next };
   }
-  async function handOver(fromId, toId, { leave = false } = {}) {
+  async function handOver(fromId, toId, { leave = false, byHand = false } = {}) {
     const from = await person(fromId), to = await person(toId);
     if (!from || from.role !== "owner" || from.status !== "active") return { problem: "Only the owner can hand the workspace over." };
     if (!to || to.id === from.id || to.status !== "active") return { problem: "Pick someone who has joined the workspace." };
-    if (to.unconfirmed) return { problem: `${to.name} has not signed in with their email yet. Press Email a sign-in link next to their name, and hand it over once they have used it.` };
-    to.role = "owner";
-    from.role = "admin";
-    await store.put(key("person", to.id), to);
-    await store.put(key("person", from.id), from);
+    if (to.unconfirmed && !byHand) return { problem: `${to.name} has not signed in with their email yet. Press Email a sign-in link next to their name, and hand it over once they have used it.` };
+    const owner = await amend(to.id, (x) => {
+      if (x.status !== "active") return false;
+      x.role = "owner";
+    });
+    if (!owner || owner.role !== "owner") return { problem: "Pick someone who has joined the workspace." };
+    await amend(from.id, (x) => {
+      x.role = "admin";
+    });
     await audit(from.id, "handed ownership over", to.id);
     if (leave) await remove(from.id, from.id);
-    return { person: to };
-  }
-  async function update(p) {
-    await store.put(key("person", p.id), p);
+    return { person: owner };
   }
   async function newBrowser(p) {
     const token = randomToken();
@@ -3708,43 +4228,75 @@ function workspace(store, { now = () => Date.now() } = {}) {
   async function endBrowser(token) {
     if (typeof token === "string") await store.del(key("browser", await hashed(token)));
   }
-  async function newRefresh(p, client, family = randomToken(9)) {
-    const token = randomToken();
-    await store.put(key("refresh", await hashed(token)), { person: p.id, epoch: p.epoch, client, family, exp: now() + LIMITS.refresh });
+  const AGAIN = { within: DAY, most: 5, writing: 3e3, wait: 300 };
+  const pause = (ms) => new Promise((done) => setTimeout(done, ms));
+  async function newRefresh(p, client, family = randomToken(9), { token = randomToken(), from = null } = {}) {
+    await store.put(key("refresh", await hashed(token)), { person: p.id, epoch: p.epoch, client, family, exp: now() + LIMITS.refresh, ...from ? { from } : {} });
     return token;
   }
+  const endLine = async (family) => {
+    for (const x of await store.list("refresh:")) if (x.value.family === family) await store.del(x.key);
+  };
   async function useRefresh(token, client) {
     if (typeof token !== "string" || token.length < 20 || token.length > 100) return { problem: "invalid_grant" };
     const h = await hashed(token);
     const r = await store.take(key("refresh", h));
-    if (!r) {
-      const spent = await store.get(key("spent", h));
-      if (spent) {
-        for (const x of await store.list("refresh:")) if (x.value.family === spent.family) await store.del(x.key);
-      }
-      return { problem: "invalid_grant" };
-    }
-    await store.put(key("spent", h), { family: r.family, exp: r.exp });
+    if (!r) return usedAgain(h, client);
+    const next = randomToken();
+    const nextHash = await hashed(next);
+    await store.put(key("spent", h), { family: r.family, exp: r.exp, client: r.client, person: r.person, epoch: r.epoch, at: now(), next: [nextHash] });
     if (r.exp <= now() || r.client !== client) return { problem: "invalid_grant" };
     const p = await current(r.person, r.epoch);
     if (!p) return { problem: "invalid_grant" };
-    return { person: p, refresh: await newRefresh(p, client, r.family) };
+    if (r.from) {
+      const before = await store.get(key("spent", r.from));
+      for (const other of before && before.next || []) if (other !== h && await store.take(key("refresh", other))) await store.put(key("spent", other), { family: r.family, exp: r.exp });
+    }
+    return { person: p, refresh: await newRefresh(p, client, r.family, { token: next, from: h }) };
+  }
+  async function usedAgain(h, client) {
+    let spent = await store.get(key("spent", h));
+    if (!spent) {
+      await pause(AGAIN.wait);
+      spent = await store.get(key("spent", h));
+    }
+    if (!spent) return { problem: "invalid_grant" };
+    const may = Array.isArray(spent.next) && spent.next.length > 0 && spent.next.length < AGAIN.most && spent.client === client && spent.exp > now() && now() - spent.at <= AGAIN.within;
+    const waiting = async () => (await Promise.all(spent.next.map((n) => store.get(key("refresh", n))))).every(Boolean);
+    let unused = may && await waiting();
+    if (may && !unused && now() - spent.at <= AGAIN.writing) {
+      await pause(AGAIN.wait);
+      unused = await waiting();
+    }
+    const p = unused ? await current(spent.person, spent.epoch) : null;
+    if (!p) {
+      await endLine(spent.family);
+      return { problem: "invalid_grant" };
+    }
+    const next = randomToken();
+    await store.put(key("spent", h), { ...spent, next: [...spent.next, await hashed(next)] });
+    return { person: p, refresh: await newRefresh(p, client, spent.family, { token: next, from: h }) };
   }
   async function signOutAll(id, by) {
-    const p = await person(id);
-    if (!p) return;
-    p.epoch += 1;
-    await store.put(key("person", id), p);
-    for (const kind of ["browser:", "refresh:"]) for (const r of await store.list(kind)) if (r.value.person === id) await store.del(r.key);
+    if (!await amend(id, (x) => {
+      x.epoch += 1;
+    })) return;
+    await endFor(id, ["browser:", "refresh:"]);
     await audit(by, "signed out everywhere", id);
   }
   async function tidy() {
-    for (const kind of ["invite:", "signin:", "browser:", "refresh:", "spent:", "code:", "login:", "draft:"]) for (const r of await store.list(kind)) if (r.value && r.value.exp <= now()) await store.del(r.key);
+    const ended = [];
+    for (const kind of ["invite:", "signin:", "browser:", "refresh:", "spent:", "code:", "login:", "draft:", "backupplan:", "notice:", "ghstate:"]) for (const r of await store.list(kind)) if (r.value && r.value.exp <= now()) ended.push(r.key);
+    if (ended.length) await store.delMany(ended);
+    const d = new Date(now());
+    const from = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - 3, 1));
+    const year = from.getUTCFullYear();
+    await store.drop([...[3, 2, 1].map((back) => `audit:${year - back}-`), ...Array.from({ length: from.getUTCMonth() }, (_, i) => `audit:${year}-${String(i + 1).padStart(2, "0")}-`)]);
   }
   async function log(n = 50) {
     return (await store.list("audit:")).slice(-n).reverse().map((r) => r.value);
   }
-  return { people, person, byEmail, current, add, invite, redeem, confirm, signInLink, remove, change, handOver, update, newBrowser, browser, endBrowser, newRefresh, useRefresh, signOutAll, tidy, audit, log, STATUSES };
+  return { people, person, byEmail, current, add, invite, take, redeem, confirm, signInLink, remove, change, handOver, amend, newBrowser, browser, endBrowser, newRefresh, useRefresh, signOutAll, tidy, audit, log, STATUSES };
 }
 
 // updates.mjs
@@ -3776,19 +4328,47 @@ var digest = async (bytes) => b64u(await globalThis.crypto.subtle.digest("SHA-25
 function updates({ store, fetchImpl = (...a) => fetch(...a), now = () => Date.now(), version, target = "connector", licenceText = async () => null, updatesUrl = null, releaseKeys = [], apply = null, snapshot = null }) {
   const record = async () => await store.get("updates") || { mode: "approve" };
   const save = (r) => store.put("updates", r);
+  async function amend(change) {
+    for (let tries = 0; tries < 4; tries++) {
+      const was = await store.get("updates");
+      const next = { ...was || { mode: "approve" } };
+      change(next);
+      if (await store.swap("updates", was, next)) return next;
+    }
+    const last = await record();
+    change(last);
+    await save(last);
+    return last;
+  }
+  const LOCK = "updates-lock";
+  async function alone(fn) {
+    const held2 = await store.get(LOCK);
+    if (held2 && now() - held2.at < 12e4) return { problem: "An update is being put in place. It takes a few minutes." };
+    if (!await store.swap(LOCK, held2, { at: now() })) return { problem: "An update is being put in place. It takes a few minutes." };
+    try {
+      return await fn();
+    } finally {
+      await store.del(LOCK);
+    }
+  }
   async function list(r, force = false) {
     if (updatesUrl && (force || !r.checked || now() - r.checked >= CHECK)) {
+      let text2 = null;
       try {
         const lt = await licenceText();
         const res = await fetchImpl(updatesUrl, { headers: { accept: "text/plain", ...lt ? { "x-brain-licence": lt } : {} }, signal: AbortSignal.timeout(8e3) });
         if (res.ok) {
-          const text2 = (await res.text()).trim();
-          if (await readReleases(text2, releaseKeys, now())) r.list = text2;
+          const got = (await res.text()).trim();
+          if (await readReleases(got, releaseKeys, now())) text2 = got;
         }
       } catch {
       }
+      await amend((x) => {
+        if (text2) x.list = text2;
+        x.checked = now();
+      });
+      if (text2) r.list = text2;
       r.checked = now();
-      await save(r);
     }
     return r.list && await readReleases(r.list, releaseKeys, now()) || { releases: [] };
   }
@@ -3824,16 +4404,21 @@ function updates({ store, fetchImpl = (...a) => fetch(...a), now = () => Date.no
   }
   async function settle(r) {
     if (!r.pending) return r;
-    if (r.pending.version === version) {
-      r.installed = { version, at: new Date(now()).toISOString() };
-      delete r.pending;
-      delete r.failed;
-      await save(r);
-    } else if (now() - Date.parse(r.pending.at) > START) {
-      r.failed = { version: r.pending.version, at: r.pending.at };
-      delete r.pending;
-      await save(r);
-    }
+    const at = r.pending.at;
+    const same2 = (x) => x.pending && x.pending.at === at;
+    if (r.pending.version === version) return amend((x) => {
+      if (same2(x)) {
+        x.installed = { version, at: new Date(now()).toISOString() };
+        delete x.pending;
+        delete x.failed;
+      }
+    });
+    if (now() - Date.parse(at) > START) return amend((x) => {
+      if (same2(x)) {
+        x.failed = { version: x.pending.version, at };
+        delete x.pending;
+      }
+    });
     return r;
   }
   return {
@@ -3844,43 +4429,64 @@ function updates({ store, fetchImpl = (...a) => fetch(...a), now = () => Date.no
       const { releases } = await list(r);
       const available = best(releases, lic);
       const blocked = !available && releases.some((x) => newer(x.version, version) && !updatesCover(lic, x.released));
-      return { mode: r.mode, current: version, available: available && { version: available.version, notes: available.notes, released: available.released }, updatesEnded: blocked, previous: r.previous || null, pending: r.pending || null, failed: r.failed || null, manual: !apply };
+      const refused = r.refused && available && r.refused.version === available.version && r.mode === "auto" ? r.refused : null;
+      return { mode: r.mode, current: version, available: available && { version: available.version, notes: available.notes, released: available.released }, updatesEnded: blocked, previous: r.previous || null, pending: r.pending || null, failed: r.failed || null, refused, manual: !apply };
     },
-    async act(what, { mode, licence, by } = {}) {
+    async act(what, { mode, licence, by, auto = false } = {}) {
       const r = await settle(await record());
       if (what === "mode") {
         if (!MODES.includes(mode)) return { problem: "Pick how updates install." };
-        r.mode = mode;
-        await save(r);
+        await amend((x) => {
+          x.mode = mode;
+          delete x.refused;
+        });
         return { text: mode === "auto" ? "Updates now install by themselves, once a day." : "Updates now wait for you to install them." };
       }
       if (what === "install") {
         if (!licence) return { problem: "Add the company licence first." };
         if (r.pending) return { problem: `Version ${r.pending.version} is still starting.` };
-        const release = best((await list(r, true)).releases, licence);
-        if (!release) return { problem: "You have the newest version your licence covers." };
-        if (!apply) return { problem: `Version ${release.version} is ready. Your host updates by hand: follow "Update by hand" in your guide.` };
-        const got = await fetchChecked(release.files[target]);
-        if (got.problem) return got;
-        if (snapshot) await store.put(`snapshot:${version}`, { at: new Date(now()).toISOString(), records: await snapshot() });
-        const done = await apply({ kind: "install", version: release.version, code: got.code, release });
-        if (!done || !done.ok) return { problem: done && done.problem || "The update could not be put in place. Nothing changed." };
-        r.previous = { version, ref: done.ref || null, at: new Date(now()).toISOString() };
-        r.pending = { version: release.version, at: new Date(now()).toISOString(), by: by || null };
-        delete r.failed;
-        await save(r);
-        return { text: `Version ${release.version} is installing. It takes a few minutes; this page shows it once it runs.` };
+        return alone(async () => {
+          const release = best((await list(r, !auto)).releases, licence);
+          if (!release) return { problem: "You have the newest version your licence covers." };
+          if (!apply) return { problem: `Version ${release.version} is ready. Your host updates by hand: follow "Update by hand" in your guide.` };
+          const held2 = (await record()).pending;
+          if (held2) return { problem: `Version ${held2.version} is still starting.` };
+          const refused = async (why, tried) => {
+            if (auto) await amend((x) => {
+              x.refused = { version: release.version, at: new Date(now()).toISOString(), why, tried };
+            });
+            return { problem: why, ...tried ? { tried } : {} };
+          };
+          const got = await fetchChecked(release.files[target]);
+          if (got.problem) return refused(got.problem, false);
+          if (snapshot) await store.put(`snapshot:${version}`, { at: new Date(now()).toISOString(), records: await snapshot() });
+          const done = await apply({ kind: "install", version: release.version, code: got.code, release });
+          if (!done || !done.ok) return { ...await refused(done && done.problem || "The update could not be put in place. Nothing changed.", true), ...done && done.status ? { status: done.status } : {} };
+          const at = new Date(now()).toISOString();
+          await amend((x) => {
+            x.previous = { version, ref: done.ref || null, at };
+            x.pending = { version: release.version, at, by: by || null };
+            delete x.failed;
+            delete x.refused;
+          });
+          return { text: `Version ${release.version} is installing. It takes a few minutes; this page shows it once it runs.`, tried: true };
+        });
       }
       if (what === "rollback") {
         if (!r.previous) return { problem: "There is no version before to go back to." };
         if (!apply) return { problem: 'Your host goes back by hand: follow "Go back by hand" in your guide.' };
-        const done = await apply({ kind: "rollback", version: r.previous.version, ref: r.previous.ref });
-        if (!done || !done.ok) return { problem: done && done.problem || "Going back did not work. Nothing changed." };
-        const back = r.previous.version;
-        r.pending = { version: back, at: new Date(now()).toISOString(), by: by || null, rollback: true };
-        delete r.previous;
-        await save(r);
-        return { text: `Going back to version ${back}. It takes a few minutes.` };
+        return alone(async () => {
+          const held2 = (await record()).previous;
+          if (!held2) return { problem: "There is no version before to go back to." };
+          const done = await apply({ kind: "rollback", version: held2.version, ref: held2.ref });
+          if (!done || !done.ok) return { problem: done && done.problem || "Going back did not work. Nothing changed.", tried: true, ...done && done.status ? { status: done.status } : {} };
+          const back = held2.version;
+          await amend((x) => {
+            x.pending = { version: back, at: new Date(now()).toISOString(), by: by || null, rollback: true };
+            delete x.previous;
+          });
+          return { text: `Going back to version ${back}. It takes a few minutes.`, tried: true };
+        });
       }
       return { problem: "Pick what to do." };
     },
@@ -3916,7 +4522,7 @@ function gitDeploy({ client, repo, path }) {
         return { ok: true };
       }
     } catch (e) {
-      return { problem: `GitHub did not take the update (${e.status || e.message}). Nothing changed.` };
+      return { problem: "GitHub did not take the update. Nothing changed.", status: e.status || 0 };
     }
     return { problem: "Unknown step." };
   };
@@ -4068,7 +4674,7 @@ function companySkillProblem(files) {
   return null;
 }
 var clean2 = (s) => String(s || "").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[`*]/g, "").trim();
-var idOf = (s) => clean2(s).replace(/^skills\//, "").replace(/\/SKILL\.md$/i, "").replace(/\/$/, "");
+var idOf2 = (s) => clean2(s).replace(/^skills\//, "").replace(/\/SKILL\.md$/i, "").replace(/\/$/, "");
 var cellsOf = (line) => line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
 var MAP_TABLE = "| Skill | Use when | Owner | How it is checked | Status |\n|---|---|---|---|---|";
 function mapTable(mapText) {
@@ -4090,7 +4696,7 @@ ${MAP_TABLE}
   const { lines: lines2, names } = t;
   for (let i = t.first; i < t.end; i++) {
     const cells = cellsOf(lines2[i]);
-    if (idOf(cells[names.indexOf("skill")]) !== id) continue;
+    if (idOf2(cells[names.indexOf("skill")]) !== id) continue;
     cells[names.indexOf("status")] = "live";
     lines2[i] = `| ${cells.join(" | ")} |`;
     return `${lines2.join("\n")}
@@ -4103,32 +4709,32 @@ ${MAP_TABLE}
 `;
 }
 function skillMapJoined(preparedText, heldText) {
-  const held = mapTable(heldText);
-  if (!held) return preparedText;
+  const held2 = mapTable(heldText);
+  if (!held2) return preparedText;
   const t = mapTable(preparedText) || mapTable(`${String(preparedText || "").trim() || "# Skill map"}
 
 ${MAP_TABLE}
 `);
-  const ids = new Set(t.lines.slice(t.first, t.end).map((l) => idOf(cellsOf(l)[t.names.indexOf("skill")])));
-  const kept = [];
-  for (let i = held.first; i < held.end; i++) {
-    const cells = cellsOf(held.lines[i]);
-    const id = idOf(cells[held.names.indexOf("skill")]);
+  const ids = new Set(t.lines.slice(t.first, t.end).map((l) => idOf2(cellsOf(l)[t.names.indexOf("skill")])));
+  const kept2 = [];
+  for (let i = held2.first; i < held2.end; i++) {
+    const cells = cellsOf(held2.lines[i]);
+    const id = idOf2(cells[held2.names.indexOf("skill")]);
     if (!SKILL_ID.test(id) || ids.has(id)) continue;
     ids.add(id);
-    kept.push(`| ${t.names.map((n) => {
-      const j = held.names.indexOf(n);
+    kept2.push(`| ${t.names.map((n) => {
+      const j = held2.names.indexOf(n);
       return j >= 0 ? cells[j] || "" : "";
     }).join(" | ")} |`);
   }
-  t.lines.splice(t.end, 0, ...kept);
+  t.lines.splice(t.end, 0, ...kept2);
   return `${t.lines.join("\n")}
 `;
 }
 function skillMapWithout(mapText, id) {
   const t = mapTable(mapText);
   if (!t) return mapText;
-  const rows = t.lines.filter((l, i) => !(i >= t.first && i < t.end && idOf(cellsOf(l)[t.names.indexOf("skill")]) === id));
+  const rows = t.lines.filter((l, i) => !(i >= t.first && i < t.end && idOf2(cellsOf(l)[t.names.indexOf("skill")]) === id));
   return `${rows.join("\n")}
 `;
 }
@@ -4152,7 +4758,7 @@ function liveCompanySkills(mapText, paths = null) {
       continue;
     }
     if (cells.every((c) => /^:?-*:?$/.test(c))) continue;
-    const id = idOf(cells[cols.skill]);
+    const id = idOf2(cells[cols.skill]);
     if (!SKILL_ID.test(id) || clean2(cells[cols.status]).toLowerCase() !== "live" || out.some((s) => s.name === id)) continue;
     if (paths && !paths.has(`skills/${id}/SKILL.md`)) continue;
     out.push({ name: id, use: cols.use >= 0 ? clean2(cells[cols.use]).slice(0, 300) : "" });
@@ -4181,7 +4787,15 @@ var sentence = (t) => {
 };
 var LICENCE_CHECK = 12 * 36e5;
 var COOKIE = "sb_session";
-var WORKS = { "cloud-first": "In their chat", "local-first": "On their computer" };
+var COMPANY_REPO = "company-brain";
+var WAY_ORDER = ["cloud-first", "local-first", "both"].filter((w) => WAYS.includes(w));
+var WORKS = { "cloud-first": "In their chat", "local-first": "On their computer", both: "In their chat and on their computer" };
+var WORK_MINE = { "cloud-first": "In my chat (Claude or ChatGPT)", "local-first": "On my computer (the Second Brain app)", both: "Both: in my chat and on my computer" };
+var WORK_THEIRS = { "cloud-first": "In their chat (Claude or ChatGPT)", "local-first": "On their computer (the Second Brain app)", both: "Both: in their chat and on their computer" };
+var NOW_YOU = { "cloud-first": "in your chat", "local-first": "on your computer", both: "in your chat and on your computer" };
+var NOW_THEY = { "cloud-first": "in their chat", "local-first": "on their computer", both: "in their chat and on their computer" };
+var NOW_WITH = { "cloud-first": "in your chat, with Claude or ChatGPT", "local-first": "on your computer, with the Second Brain app", both: "in your chat, with Claude or ChatGPT, and on your computer, with the Second Brain app" };
+var HOUR2 = 36e5;
 var PLAN_LINKS = { claude: "https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp", chatgpt: "https://chatgpt.com/pricing" };
 var APP_NAMES = { claude: "Claude", chatgpt: "ChatGPT", other: "Another app" };
 var CHECK_FILE = ".second-brain/records/connected.json";
@@ -4200,33 +4814,151 @@ function createConnector(config) {
   if (!/^https:\/\/[^/]+$/.test(base) && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(base)) throw new Error("CONNECTOR_BASE must be the https address the connector answers on, such as https://setup.example.com");
   const secure = base.startsWith("https:");
   const people = workspace(store, { now });
-  const gh = github({ api: githubApi, fetchImpl, now });
+  let ghCalls = 0;
+  const gh = github({ api: githubApi, fetchImpl: (...a) => {
+    ghCalls += 1;
+    return fetchImpl(...a);
+  }, now });
+  const keeper = kept({ store, now });
   const deployRepo = repoName(config.deployRepo || "");
   const apply = config.applyUpdate || (deployRepo ? gitDeploy({ client: async () => {
     const app = await appOf();
-    return app && app.installationId ? gh.as(app) : null;
+    return app && app.installationId ? asApp(app) : null;
   }, repo: deployRepo, path: config.deployPath || "connector.js" }) : null);
   const releaseKeys = keysOf(config.releaseKeys);
-  const up = updates({ store, fetchImpl, now, version, target: config.host || "connector", licenceText: async () => (await licenceOf() || {}).text || null, updatesUrl: config.updatesUrl, releaseKeys, apply, snapshot: () => backup() });
+  const up = updates({ store, fetchImpl, now, version, target: config.host || "connector", licenceText: async () => (await licenceOf() || {}).text || null, updatesUrl: config.updatesUrl, releaseKeys, apply, snapshot: () => records() });
   const settingsOf = async () => await store.get("settings") || {};
   const licenceOf = async () => await store.get("licence") || null;
   async function appOf() {
     const sealed = await store.get("github");
     if (!sealed) return null;
-    return JSON.parse(await unseal(secret, sealed.sealed));
-  }
-  async function brainsOf() {
-    const app = await appOf();
-    if (!app || !app.installationId) return null;
-    const settings = await settingsOf();
-    return brains({ gh: gh.as(app), settings });
-  }
-  async function companySetupNow() {
     try {
-      const app = await appOf();
-      const repo = (await settingsOf()).companyRepo;
-      if (!app || !app.installationId || !repo) return null;
-      const f = await gh.as(app).read(repo, COMPANY_SETUP_FILE);
+      return JSON.parse(await unseal(secret, sealed.sealed));
+    } catch {
+      return null;
+    }
+  }
+  const asApp = (app) => gh.as(app, {
+    installedAs: async (installationId) => {
+      const held2 = await appOf();
+      if (!held2 || held2.id !== app.id) return;
+      const { installationId: was, ...rest } = held2;
+      await store.put("github", { sealed: await seal(secret, JSON.stringify(installationId ? { ...rest, installationId } : rest)), at: new Date(now()).toISOString() });
+      log({ event: "github", installed: !!installationId, was: !!was });
+    }
+  });
+  const either = (here, there) => {
+    const out = { exists: async (repo) => await here.exists(repo) || there.exists(repo), createRepo: (...a) => there.createRepo(...a) };
+    for (const name of ["head", "files", "read", "commit", "suggest", "suggestions"]) {
+      out[name] = async (...a) => {
+        try {
+          return await here[name](...a);
+        } catch (e) {
+          if (!e || !e.noBrain) throw e;
+          return there[name](...a);
+        }
+      };
+    }
+    for (const name of ["suggestionFiles", "approve", "decline"]) {
+      out[name] = async (b, ...a) => await here.exists(b) ? here[name](b, ...a) : there[name](b, ...a);
+    }
+    return out;
+  };
+  const suggestionsAt = async (w) => w.mode === "here" || w.mode === "moving" && await keeper.client.exists(w.settings.companyRepo) ? "here" : "github";
+  const LOOK_AGAIN = "The suggestions moved to GitHub since this page was opened. Here they are now.";
+  const noteOf = (at, number) => `suggestion:${at === "here" ? "here:" : ""}${number}`;
+  async function where() {
+    const [held2, sealedApp, restore2] = await store.getMany(["settings", "github", "restore"]);
+    const settings = held2 || {};
+    let app = null;
+    if (sealedApp) {
+      try {
+        app = JSON.parse(await unseal(secret, sealedApp.sealed));
+      } catch {
+        app = null;
+      }
+    }
+    const installed = !!(app && app.installationId);
+    const mode = settings.brains || (sealedApp ? "github" : "here");
+    const restoring = !!(restore2 && now() - restore2.at < HOUR2);
+    const client = restoring ? null : mode === "here" ? keeper.client : mode === "moving" ? either(keeper.client, installed ? asApp(app) : NO_GITHUB) : installed ? asApp(app) : null;
+    return { mode, client, settings, app, installed, restoring, restore: restore2 || null, why: client ? null : restoring ? RESTORING : NOT_REACHED };
+  }
+  async function reach() {
+    const w = await where();
+    return { ...w, b: w.client ? brains({ gh: w.client, settings: w.settings }) : null };
+  }
+  const brainsOf = async () => (await reach()).b;
+  const RESTORING = "Your company's workspace is being restored. Try again in a few minutes.";
+  const NO_GITHUB = new Proxy({}, { get: () => async () => {
+    throw Object.assign(new GitHubError(503, "GitHub is not connected"), { said: NOT_REACHED, lost: true });
+  } });
+  const waysFor = (lic) => WAY_ORDER.filter((w) => wayAllowed(lic, w) && (secure || w === "local-first"));
+  const ONLY_HERE = "Only this computer reaches a connector that runs on it. To add people, or Claude and ChatGPT, move it to a host: download the workspace below and restore it there.";
+  async function mailer() {
+    if (email) return { send: (m) => email.send(m), from: email.from || null, by: "host" };
+    const held2 = await store.get("email");
+    if (!held2) return null;
+    try {
+      const { key, from } = JSON.parse(await unseal(secret, held2.sealed));
+      const m = resendEmail({ key, from, fetchImpl });
+      return m ? { send: m.send, from, by: "owner" } : null;
+    } catch {
+      return null;
+    }
+  }
+  const SENDER = /^(?:[^<>\r\n"]{0,80}<[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+>|[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+)$/;
+  async function emailSetting(f, p) {
+    if (email) return { problem: "Email is set in your host's settings." };
+    if (!secure && f.get("do") !== "off") return { problem: ONLY_HERE };
+    if (f.get("do") === "off") {
+      await store.del("email");
+      await people.audit(p.id, "email turned off", null);
+      return { text: "Email is off. You pass each link on yourself." };
+    }
+    const key = String(f.get("key") || "").trim(), from = String(f.get("from") || "").trim();
+    if (!/^[\x21-\x7e]{10,300}$/.test(key)) return { problem: "That is not a Resend API key." };
+    if (!SENDER.test(from)) return { problem: "Type the sender as an address, such as Second Brain <brain@yourcompany.com>." };
+    const company = (await settingsOf()).company || "Your company";
+    try {
+      await resendEmail({ key, from, fetchImpl }).send({ to: p.email, subject: `${company}: email is on`, text: `Invitations and sign-in codes for ${company}'s Second Brain now go by email, from this address.` });
+    } catch (e) {
+      log({ event: "email failed" });
+      return { problem: `Resend did not send the test email (${String(e && e.message).slice(0, 60)}). Check the key, and that the sender's domain is verified in Resend. Email stays off.` };
+    }
+    await store.put("email", { sealed: await seal(secret, JSON.stringify({ key, from })), at: stamp() });
+    await people.audit(p.id, "email turned on", null);
+    return { text: `Email is on. A test email went to ${p.email}.` };
+  }
+  const trouble = (e) => e && e.said || (e && e.gone === COMPANY_REPO ? COMPANY_GONE : null) || (e && e.kept ? "That did not go through. Try again in a minute." : "GitHub did not answer as expected. Try again in a minute.");
+  async function ensureBrain(p, w = null) {
+    w ||= await where();
+    if (!w.client || !w.settings.companyRepo) return false;
+    const b = brains({ gh: w.client, settings: w.settings });
+    if (w.mode === "here") await b.ensureCompany(content.COMPANY_START || []);
+    const x = p && p.repo ? await people.person(p.id) : null;
+    if (!x || x.status === "removed") return w.mode === "here";
+    if (w.mode !== "here" && x.repoMade && !await w.client.exists(x.repo)) return false;
+    await b.ensurePerson(x, () => people.amend(x.id, (y) => {
+      y.repoMade = true;
+    }));
+    return true;
+  }
+  const BRAIN_GONE = "Your Brain is no longer in your company's GitHub organisation. Ask your owner to bring it back there.";
+  const COMPANY_GONE = "The company Brain is no longer in your company's GitHub organisation. Ask your owner to bring it back there.";
+  const FOR_OWNER = /* @__PURE__ */ new Map([
+    [NOT_REACHED, "Your company's GitHub needs connecting again. Your admin page shows how."],
+    [BRAIN_GONE, "Your Brain is no longer in your company's GitHub organisation. Bring it back there: on GitHub, your organisation's Settings, then Deleted repositories, then Restore."],
+    [COMPANY_GONE, "The company Brain is no longer in your company's GitHub organisation. Your admin page shows how to bring it back."]
+  ]);
+  const saidTo = (p, r) => p && p.role === "owner" && r && typeof r.problem === "string" && FOR_OWNER.has(r.problem) ? { ...r, problem: FOR_OWNER.get(r.problem) } : r;
+  const WAITING = "approved:";
+  const waitingFiles = (v) => v && Array.isArray(v.files) ? v.files.filter((f) => f && typeof f.path === "string" && /^skills\/[^/]+\/SKILL\.md$/.test(f.path)).map((f) => ({ path: f.path, status: f.status === "removed" ? "removed" : "changed", by: typeof f.by === "string" ? f.by.slice(0, 80) : "" })) : [];
+  async function companySetupNow(w = null) {
+    try {
+      const { client, settings } = w || await where();
+      if (!client || !settings.companyRepo) return null;
+      const f = await client.read(settings.companyRepo, COMPANY_SETUP_FILE);
       return f ? readCompanySetup(f.text) : null;
     } catch {
       return null;
@@ -4322,10 +5054,9 @@ function createConnector(config) {
     return to.some((u) => u.startsWith("https://claude.ai/")) ? "claude" : to.some((u) => u.startsWith("https://chatgpt.com/")) ? "chatgpt" : "other";
   }
   async function setSaving(id, app, patch) {
-    const x = await people.person(id);
-    if (!x) return;
-    x.saving = { ...x.saving || {}, [app]: { ...(x.saving || {})[app] || {}, ...patch } };
-    await people.update(x);
+    await people.amend(id, (x) => {
+      x.saving = { ...x.saving || {}, [app]: { ...(x.saving || {})[app] || {}, ...patch } };
+    });
   }
   const stamp = () => new Date(now()).toISOString();
   const redirectFits = (client, uri) => allowedRedirect(uri) && (client.redirects === "loopback" ? loopback(uri) : client.redirects.includes(uri) || loopback(uri) && client.redirects.some(loopback));
@@ -4368,19 +5099,19 @@ function createConnector(config) {
     if (client !== COMPUTER_CLIENT) await setSaving(p.id, await appKeyOf(client), { connected: stamp() });
     return json(200, { access_token: await accessFor(p, client), token_type: "Bearer", expires_in: LIMITS.access / 1e3, refresh_token: await people.newRefresh(p, client) });
   }
-  async function needsEmail() {
-    return html(503, await page("Set up email first", `<h1>Set up email first</h1><p>Invitations and sign-in codes go by email. Add <code>RESEND_API_KEY</code> and <code>EMAIL_FROM</code> to this connector's settings on your host, as the guide for your host shows, then reload this page.</p>`, { narrow: true }));
-  }
+  const ownerForm = (next, summary) => `<details class="panel"><summary>${summary}</summary><form method="post" action="/admin/recover">${hidden({ next: next || "" })}<label for="licence">The company licence</label><textarea id="licence" name="licence" required></textarea><label for="owner-email">Your email</label><input id="owner-email" name="email" type="email" required><button>Sign in</button></form></details>`;
   async function signInPage(next, msg) {
-    if (!email) return needsEmail();
-    const settings = await settingsOf();
-    return html(200, await page("Sign in", `<h1>Sign in</h1>${message(msg)}<form method="post" action="/signin" class="panel">${hidden({ next: next || "" })}<label for="email">Your work email</label><input id="email" name="email" type="email" autocomplete="email" required><button>Send me a code</button></form><p class="muted">No email? Ask ${esc(settings.company || "your company")}'s Second Brain admin for a sign-in link.</p>`, { narrow: true }));
+    const company = esc((await settingsOf()).company || "your company");
+    const body2 = await mailer() ? `<form method="post" action="/signin" class="panel">${hidden({ next: next || "" })}<label for="email">Your work email</label><input id="email" name="email" type="email" autocomplete="email" required><button>Send me a code</button></form><p class="muted">No email? Ask ${company}'s Second Brain admin for a sign-in link.</p>${next === "/admin" ? ownerForm(next, "I am the owner and can't sign in") : ""}` : `<p>Ask ${company}'s owner for a sign-in link.</p>${ownerForm(next, "I am the owner")}`;
+    return html(200, await page("Sign in", `<h1>Sign in</h1>${message(msg)}${body2}`, { narrow: true }));
   }
   const nextOf = (v) => typeof v === "string" && /^\/(authorize\?|welcome$|admin$|save\/[A-Za-z0-9_-]{20,60}$)/.test(v) && v.length < 2e3 ? v : "/";
   async function emailSignIn(req) {
     if (!sameSite(req)) return html(403, await page("Not allowed", "<h1>Not allowed</h1>"));
     const f = await form(req);
     const next = nextOf(f.get("next"));
+    const mail = await mailer();
+    if (!mail) return signInPage(next);
     const e = emailOf(f.get("email"));
     const login = randomToken(12);
     const p = e ? await people.byEmail(e) : null;
@@ -4388,7 +5119,7 @@ function createConnector(config) {
       const code = typedCode(2);
       await store.put(`login:${login}`, { person: p.id, code: await sha256(code), tries: 0, next, exp: now() + LIMITS.signin });
       try {
-        await email.send({ to: p.email, subject: `Your sign-in code: ${code}`, text: `Your code to sign in to ${(await settingsOf()).company || "your company"}'s Second Brain is ${code}. It works once, for 15 minutes.` });
+        await mail.send({ to: p.email, subject: `Your sign-in code: ${code}`, text: `Your code to sign in to ${(await settingsOf()).company || "your company"}'s Second Brain is ${code}. It works once, for 15 minutes.` });
       } catch {
         log({ event: "email failed" });
       }
@@ -4418,8 +5149,8 @@ function createConnector(config) {
     const settings = await settingsOf();
     if (req.method === "GET") return html(200, await page(kind === "invite" ? "Join" : "Sign in", `<h1>${kind === "invite" ? `Join ${esc(settings.company || "your company")}'s Second Brain` : "Sign in"}</h1><form method="post" class="panel">${hidden({ t })}<button>Continue</button></form>`, { narrow: true }));
     if (!sameSite(req)) return html(403, await page("Not allowed", "<h1>Not allowed</h1>"));
-    const taken = await people.redeem((await form(req)).get("t"), kind);
-    const p = taken && kind === "signin" ? await people.confirm(taken) : taken;
+    const taken = await people.take((await form(req)).get("t"), kind);
+    const p = !taken ? null : kind === "signin" && !taken.shown ? await people.confirm(taken.person) : taken.person;
     if (!p) return html(400, await page("Link used", `<h1>This link has been used or has ended</h1><p>Ask your Second Brain admin for a new one.</p>`, { narrow: true }));
     return redirect("/welcome", { "set-cookie": setCookie(await people.newBrowser(p)) });
   }
@@ -4432,7 +5163,8 @@ function createConnector(config) {
     const apps = connectedApps(p);
     const connected = apps.length ? `<div class="state">${apps.map(([k, x]) => `<b>${APP_NAMES[k]}</b><span><span class="dot${x.mode ? "" : " no"}"></span>Connected: ${SAVING[x.mode] || SAVING.unchecked}</span>`).join("")}</div>` : "";
     const cloud = `<h2>Add your connector</h2><p>A paid Claude or ChatGPT plan. ${link(PLAN_LINKS.claude, "Claude: custom connectors")} · ${link(PLAN_LINKS.chatgpt, "ChatGPT: plans")}</p>${copyField("address", address)}${connected}<ol class="steps"><li><b>Claude</b>, at claude.ai in a browser: open <b>Plugins</b>, press <b>Add</b>, then <b>Add custom connector</b>. Type a name, paste the address, press <b>Continue</b>, then <b>Add</b>, and sign in.</li><li><b>ChatGPT</b>, at chatgpt.com in a browser: open <b>Plugins</b>, press <b>Add</b>, then <b>Add custom MCP server</b>. Type a name, paste the address, set <b>Authentication</b> to <b>OAuth</b>, tick <b>I understand and want to continue</b>, press <b>Create as a plugin</b>, then <b>Connect</b>, and sign in.</li><li>In a company Claude or ChatGPT workspace, its owner or admin adds the connector first. Then you connect to it and sign in.</li><li>Ask: <i>check that my Second Brain can save</i>. It saves one small file to your Brain, reads it back and answers <b>${esc(SAVED_AND_READ_BACK.slice(0, -1))}</b>, or says how saving works in your app.</li><li>Then ask: <i>open my Second Brain dashboard</i>.</li></ol><p class="muted">On a personal ChatGPT plan, OpenAI may use what ChatGPT reads through a connector to train its models, unless <b>Improve the model for everyone</b> is off in your ChatGPT settings.</p>`;
-    const zips = p.flavor === "cloud-first" || !l || l.withdrawn ? [] : (await Promise.all(Object.entries(PLATFORMS).map(async ([k, name]) => [name, await up.appFile(k, l.licence)]))).filter(([, f]) => f);
+    const chat2 = p.flavor !== "local-first", computer = p.flavor !== "cloud-first";
+    const zips = !computer || !l || l.withdrawn ? [] : (await Promise.all(Object.entries(PLATFORMS).map(async ([k, name]) => [name, await up.appFile(k, l.licence)]))).filter(([, f]) => f);
     const ask = `Please set up my Second Brain on this computer. My company gave it to me, and I want it.
 
 Here is what I expect, and you can check it in the folder: a small dashboard that runs only on this computer, using the copy of Node inside the folder. It adds one command to my skills. While I set up, the dashboard gives you setup jobs, one at a time.
@@ -4447,48 +5179,101 @@ ${zips.map(([name, f]) => `   ${name}: ${f.url}
 
 Do all of this yourself, and tell me briefly what you are doing. I only want to press Allow when your app asks.`;
     const local = zips.length ? `<h2>Set up the Second Brain app</h2><ol class="steps"><li>On your computer, open <b>Claude</b> (the Code tab) or <b>ChatGPT</b> (Codex), and send it this message:${copyText("ask", ask)}</li><li>When the app asks for your company's address, paste this, then press Continue on the page it opens:${copyField("address", base)}</li></ol>` : `<h2>Set up the Second Brain app</h2><p>The app is not here yet. Ask your owner.</p>`;
-    return html(200, await page("Your Second Brain", `<h1>Hello, ${esc(p.name)}</h1>${l && l.withdrawn ? message({ text: "Your company's licence was withdrawn. Ask your owner." }) : ""}${p.flavor === "cloud-first" ? cloud : local}${isAdmin ? '<p><a class="button quiet" href="/admin">Manage the workspace</a></p>' : ""}<form method="post" action="/signout"><button class="quiet">Sign out of this browser</button></form>`));
+    return html(200, await page("Your Second Brain", `<h1>Hello, ${esc(p.name)}</h1>${l && l.withdrawn ? message({ text: "Your company's licence was withdrawn. Ask your owner." }) : ""}${chat2 ? secure ? cloud : `<p>${esc(ONLY_HERE.replace(" below", ", on your workspace's page,"))}</p>` : ""}${computer ? local : ""}${p.handLink ? `<p class="muted">Your owner made a sign-in link for you on ${esc(String(p.handLink.at).slice(0, 10))}.</p>` : ""}${isAdmin ? '<p><a class="button quiet" href="/admin">Manage the workspace</a></p>' : ""}<form method="post" action="/signout"><button class="quiet">Sign out of this browser</button></form>`));
   }
-  async function adminPage(p, msg) {
-    const [settings, l, app, list] = [await settingsOf(), await licence(), await appOf(), await people.people()];
+  async function brainFilePage(p, at) {
+    const r = saidTo(p, await brainCall(p, "brain_read", { path: String(at || ""), which: "mine" }));
+    const body2 = r.problem ? message({ text: r.problem }) : `<p><code>${esc(r.path)}</code></p><pre>${esc(r.text)}</pre>`;
+    return html(r.problem ? r.missing ? 404 : r.status || 400 : 200, await page("Your Brain", `<h1>Your Brain</h1>${body2}<p><a href="/welcome">Your own way in</a></p>`));
+  }
+  async function adminPage(p, msg = null, shown = null) {
+    const w = await where();
+    const { settings, app } = w;
+    const [l, list, mail] = [await licence(), await people.people(), await mailer()];
     const lic = l && l.licence;
+    const owner = p.role === "owner";
     const active = list.filter((x) => x.status !== "removed");
     const taken = lic ? seatsTaken(lic, list) : 0;
-    const st = (ok, yes, no) => `<span><span class="dot${ok ? "" : " no"}"></span>${esc(ok ? yes : no)}</span>`;
-    const ghReady = !!(app && app.installationId);
-    const live = await addressLive();
-    const addressText = { live: base, elsewhere: `${base} reaches another server: check the DNS line in the owner guide`, unreachable: `${base} is not reachable yet: add the DNS line in the owner guide (it can take up to an hour)` }[live.state];
-    const status = `<div class="state"><b>Address</b>${st(live.state === "live", addressText, addressText)}<b>GitHub</b>${st(ghReady, `${app && app.org} (${settings.companyRepo || ""})`, app ? "App made: install it on your organisation" : "Not connected")}<b>Licence</b>${st(!!lic && !l.withdrawn, lic ? `${lic.company.name}: ${taken} of ${lic.seats} seats${lic.ownerSeat ? "" : " (the owner takes none)"}, updates until ${lic.updatesUntil}` : "", l && l.withdrawn ? `Withdrawn: ${l.withdrawn.reason || "ask Second Brain"}` : "Not added")}<b>Version</b>${st(true, version, "")}</div>`;
-    const connect = !ghReady ? `<h2>Connect GitHub</h2><div class="panel">${app ? `<p>The App is made. Install it on ${esc(app.org)}:</p><p><a class="button" href="${esc(`${githubWeb}/apps/${app.slug}/installations/new`)}">Install on GitHub</a></p>` : `<p>Your Brains are kept in your company's GitHub organisation, made by an App only your organisation holds. You need to be an owner of the organisation. A free organisation is enough.</p><form method="post" action="/admin/github/start"><label for="org">Your GitHub organisation's name</label><input id="org" name="org" required pattern="[A-Za-z0-9-]{1,39}" autocapitalize="off"><button>Connect GitHub</button></form>`}</div>` : "";
-    const mayChange = (x) => x.id === p.id || x.role !== "owner" && (x.role !== "admin" || p.role === "owner");
-    const works = (x) => lic && lic.flavors.length > 1 && mayChange(x) ? `<form method="post" action="/admin/people/${esc(x.id)}/flavor" class="row"><select name="flavor" aria-label="How ${esc(x.name)} works">${lic.flavors.map((f) => `<option value="${f}"${f === x.flavor ? " selected" : ""}>${WORKS[f]}</option>`).join("")}</select><button class="quiet">Save</button></form>` : WORKS[x.flavor];
-    const rows = active.map((x) => `<tr><td><b>${esc(x.name)}</b><br><span class="muted">${esc(x.email)}</span></td><td>${esc(x.role)}</td><td>${works(x)}</td><td><span class="tag">${esc(x.status)}</span>${connectedApps(x).map(([k, v]) => `<br><span class="muted">${APP_NAMES[k]}: ${SAVING[v.mode] || SAVING.unchecked}</span>`).join("")}</td><td>${x.role === "owner" ? "" : `<form method="post" action="/admin/people/${esc(x.id)}/link" class="row"><button class="quiet">${x.status === "invited" ? "Email a new invitation" : "Email a sign-in link"}</button></form>${x.status === "active" ? `<form method="post" action="/admin/people/${esc(x.id)}/signout"><button class="quiet">Sign out everywhere</button></form>` : ""}${p.role === "owner" && x.status === "active" ? `<form method="post" action="/admin/people/${esc(x.id)}/owner"><button class="quiet">Make owner</button></form>` : ""}<form method="post" action="/admin/people/${esc(x.id)}/remove"><button class="danger">Remove</button></form>`}</td></tr>`).join("");
-    const invite = lic && ghReady ? `<form method="post" action="/admin/people" class="panel"><h2 style="margin-top:0">Invite someone</h2><label for="name">Name</label><input id="name" name="name" required><label for="email">Work email</label><input id="email" name="email" type="email" required><label for="flavor">How they work</label><select id="flavor" name="flavor">${lic.flavors.map((f) => `<option value="${f}">${f === "cloud-first" ? "In their chat (Claude or ChatGPT)" : "On their computer (the Second Brain app)"}</option>`).join("")}</select><label for="role">Role</label><select id="role" name="role"><option value="member">Member</option><option value="admin">Admin: can invite and remove</option></select><button>Invite</button></form>` : "";
+    const ways = lic ? waysFor(lic) : [];
+    const st = (state, text2) => `<span><span class="dot${state === "ok" ? "" : state === "off" ? " off" : " no"}"></span>${esc(text2)}</span>`;
+    const live = secure ? await addressLive() : null;
+    const addressRow = !live ? st("off", `${base}: this computer only`) : st(live.state === "live" ? "ok" : "no", { live: base, elsewhere: `${base} reaches another server: check the DNS line in the owner guide`, unreachable: `${base} is not reachable yet: add the DNS line in the owner guide (it can take up to an hour)` }[live.state]);
+    const licenceRow = lic && !l.withdrawn ? st("ok", `${lic.company.name}: ${taken} of ${lic.seats} seats${lic.ownerSeat ? "" : " (the owner takes none)"}, updates until ${lic.updatesUntil}`) : st("no", l && l.withdrawn ? `Withdrawn: ${l.withdrawn.reason || "ask Second Brain"}` : "Not added");
+    let lost = false;
+    let companyGone = false;
     let suggestions = "";
-    if (ghReady) {
+    if (w.client) {
       try {
-        const list2 = await gh.as(app).suggestions(settings.companyRepo);
-        const held = await Promise.all(list2.map((s) => store.get(`suggestion:${s.number}`)));
+        const list2 = await w.client.suggestions(settings.companyRepo);
+        const from = list2.some((x) => x.here) ? "here" : "github";
+        const held2 = list2.length ? await store.getMany(list2.map((x) => noteOf(from, x.number))) : [];
         const skillsIn = (h) => (h && h.skills || []).map((x) => `<p>${x.description === null ? `Removes the company skill <b>${esc(x.name)}</b>` : `Company skill <b>${esc(x.name)}</b>: ${esc(x.description)}`}</p>`).join("");
-        suggestions = list2.length ? `<h2>Suggestions to the company Brain</h2>${list2.map((s, i) => `<div class="panel"><p><b>${esc(s.title)}</b></p>${skillsIn(held[i])}<p class="muted">${esc(s.body)}</p><div class="row"><form method="post" action="/admin/suggestions/${s.number}/approve"><button>Approve</button></form><form method="post" action="/admin/suggestions/${s.number}/decline"><button class="quiet">Decline</button></form></div></div>`).join("")}` : "";
-      } catch {
+        suggestions = list2.length ? `<h2>Suggestions to the company Brain</h2>${list2.map((x, i) => `<div class="panel"><p><b>${esc(x.title)}</b></p>${skillsIn(held2[i])}<p class="muted">${esc(x.body)}</p><div class="row"><form method="post" action="/admin/suggestions/${x.number}/approve">${hidden({ from })}<button>Approve</button></form><form method="post" action="/admin/suggestions/${x.number}/decline">${hidden({ from })}<button class="quiet">Decline</button></form></div></div>`).join("")}` : "";
+      } catch (e) {
         suggestions = "";
+        if (e && e.noBrain) await ensureBrain(p, w).catch(() => false);
+        lost = !!(e && e.lost);
+        companyGone = w.mode === "github" && !!e && e.gone === settings.companyRepo;
       }
     }
+    const installed = w.installed && !lost;
+    const brainsRow = w.mode === "here" ? st("ok", "On this connector") : !installed ? st("no", w.mode === "moving" ? "Moving to GitHub, which needs connecting again" : "In GitHub, which needs connecting again") : w.mode === "moving" ? st("no", "Moving to GitHub") : companyGone ? st("no", `In GitHub: ${app.org}, where the company Brain is missing`) : st("ok", `In GitHub: ${app.org}`);
+    const emailRow = mail ? st("ok", mail.from ? `From ${mail.from}` : "On") : st("off", "Off: you pass each link on yourself");
+    const status = `<div class="state"><b>Address</b>${addressRow}<b>Licence</b>${licenceRow}<b>Brains</b>${brainsRow}<b>Email</b>${emailRow}<b>Version</b>${st("ok", version)}</div>`;
+    const moving = w.mode === "moving" && installed && owner ? `<div class="panel"><p>Your Brains are moving to GitHub. Everyone keeps working meanwhile.</p><p><a class="button" href="/admin/github/move">Continue the move</a></p></div>` : "";
+    const r = w.restore;
+    const restoringNow = !r || !owner ? "" : `<div class="panel"><p><b>Restoring the workspace: ${r.got.length} of ${r.parts} parts are in${r.got.length ? ` (${[...r.got].sort((a, b) => a - b).join(", ")})` : ""}.</b></p><p>Add the others under Backup.${w.restoring ? " Nobody reads or saves a Brain until they are in." : ""}</p><form method="post" action="/admin/restore">${hidden({ do: "stop" })}<button class="quiet">Stop restoring</button></form></div>`;
+    const linkPanel = shown ? `<div class="panel"><p><b>${shown.kind === "invite" ? "Invitation" : "Sign-in link"} for ${esc(shown.name)}</b></p>${copyField("link", shown.url)}<p>Send it to ${esc(shown.name)} yourself. It works once, for ${shown.kind === "invite" ? "14 days" : "one day"}, and whoever opens it ${shown.kind === "invite" ? "joins" : "is signed in"} as ${esc(shown.name)}.</p></div>` : "";
+    const mayChange = (x) => x.id === p.id || x.role !== "owner" && (x.role !== "admin" || owner);
+    const works = (x) => ways.length > 1 && mayChange(x) ? `<form method="post" action="/admin/people/${esc(x.id)}/flavor" class="row"><select name="flavor" aria-label="How ${esc(x.name)} works">${ways.map((f) => `<option value="${f}"${f === x.flavor ? " selected" : ""}>${WORKS[f]}</option>`).join("")}</select><button class="quiet">Save</button></form>` : WORKS[x.flavor];
+    const linkName = (x) => x.status === "invited" ? mail ? "Email a new invitation" : "New invitation link" : mail ? "Email a sign-in link" : owner ? "Sign-in link" : "";
+    const acts = (x) => x.role === "owner" ? "" : `${linkName(x) ? `<form method="post" action="/admin/people/${esc(x.id)}/link" class="row"><button class="quiet">${linkName(x)}</button></form>` : ""}${x.status === "active" ? `<form method="post" action="/admin/people/${esc(x.id)}/signout"><button class="quiet">Sign out everywhere</button></form>` : ""}${owner && x.status === "active" ? `<form method="post" action="/admin/people/${esc(x.id)}/owner"><button class="quiet">Make owner</button></form>` : ""}<form method="post" action="/admin/people/${esc(x.id)}/remove"><button class="danger">Remove</button></form>`;
+    const rows = active.map((x) => `<tr><td><b>${esc(x.name)}</b><br><span class="muted">${esc(x.email)}</span></td><td>${esc(x.role)}</td><td>${works(x)}</td><td><span class="tag">${esc(x.status)}</span>${connectedApps(x).map(([k, v]) => `<br><span class="muted">${APP_NAMES[k]}: ${SAVING[v.mode] || SAVING.unchecked}</span>`).join("")}</td><td>${acts(x)}</td></tr>`).join("");
+    const invite = !lic || l.withdrawn || !w.client ? "" : !secure ? `<p class="muted">${esc(ONLY_HERE)}</p>` : `<form method="post" action="/admin/people" class="panel"><h2 style="margin-top:0">Invite someone</h2><label for="name">Name</label><input id="name" name="name" required><label for="email">Work email</label><input id="email" name="email" type="email" required><label for="flavor">How they work</label><select id="flavor" name="flavor">${ways.map((f) => `<option value="${f}">${WORK_THEIRS[f]}</option>`).join("")}</select><label for="role">Role</label><select id="role" name="role"><option value="member">Member</option><option value="admin">Admin: can invite and remove</option></select><button>Invite</button></form>`;
+    const gone = owner && w.mode === "here" && !w.restoring ? list.filter((x) => x.status === "removed" && x.repo) : [];
+    const keptNow = gone.length ? new Set((await keeper.all()).map((b) => b.brain)) : /* @__PURE__ */ new Set();
+    const leftRows = gone.filter((x) => keptNow.has(x.repo)).map((x) => `<tr><td><b>${esc(x.name)}</b><br><span class="muted">${esc(x.email)}</span></td><td>Removed ${esc(String(x.removed || "").slice(0, 10))}</td><td><form method="post" action="/admin/people/${esc(x.id)}/brain"><button class="danger">Delete their Brain</button></form></td></tr>`).join("");
+    const left = leftRows ? `<h2>Brains of people who left</h2><table><tbody>${leftRows}</tbody></table>` : "";
+    const top = `<h1>${esc(settings.company || "Your workspace")}</h1>${message(msg)}${status}${moving}${restoringNow}${linkPanel}<h2>People</h2>${active.length ? `<table><thead><tr><th>Person</th><th>Role</th><th>How they work</th><th>State</th><th></th></tr></thead><tbody>${rows}</tbody></table>` : ""}${invite}${left}`;
+    const end = '<p><a href="/welcome">Your own way in</a></p>';
+    if (!owner) return html(200, layout({ company: settings.company, title: "Your workspace", body: `${top}${suggestions}${end}` }));
+    const cs = w.client ? await companySetupNow(w) : null;
+    const preparedPeople = cs && cs.prepared && Array.isArray(cs.prepared.people) ? cs.prepared.people.length : 0;
+    const setupPanel = w.client ? `<h2>Company setup</h2><div class="panel">${cs ? `<p><b>${esc(cs.company.brainName || cs.company.name)}</b>${preparedPeople ? `: ${preparedPeople} ${preparedPeople === 1 ? "person" : "people"} prepared` : ""}</p>` : ""}<form method="post" action="/admin/company-setup"><label for="brainName">Your Brain's name</label><input id="brainName" name="brainName" maxlength="60" value="${esc(cs ? cs.company.brainName : "")}"><label for="colour">Your colour</label><input id="colour" name="colour" maxlength="7" placeholder="#2470cf" pattern="#[0-9a-fA-F]{6}" value="${esc(cs ? cs.company.colour : "")}"><label for="workFocus">Most of the work here is</label><input id="workFocus" name="workFocus" maxlength="300" value="${esc(cs ? cs.company.workFocus : "")}"><label for="neverInAi">Never put into an AI, one per line</label><textarea id="neverInAi" name="neverInAi">
+${esc(cs ? cs.company.neverInAi.join("\n") : "")}</textarea><button class="quiet" name="do" value="fields">Save</button></form>${cs ? '<form method="post" action="/admin/company-setup"><button class="danger" name="do" value="remove">Remove the company setup</button></form>' : ""}</div>` : "";
+    const prepared = w.client ? `<h2>Prepared Brain</h2><div class="panel">${settings.prepared ? `<p>${esc(settings.prepared.name)}: ${settings.prepared.files} files, added ${esc(String(settings.prepared.at).slice(0, 10))}.</p>` : ""}<form method="post" action="/admin/prepared"><label for="prepared">${settings.prepared ? "A newer prepared Brain from Second Brain" : "The prepared Brain Second Brain sent you"}</label><textarea id="prepared" name="prepared" required></textarea><button>Check it</button></form></div>` : "";
+    const emailPanel = !secure || mail && mail.by === "host" ? "" : `<h2>Email</h2><div class="panel">${mail ? `<p>Invitations and sign-in codes go to each person's own inbox, from ${esc(mail.from)}.</p><form method="post" action="/admin/email"><button class="quiet" name="do" value="off">Turn email off</button></form>` : `<p>With email on, invitations and sign-in codes go to each person's own inbox, through your company's own <a href="https://resend.com" target="_blank" rel="noopener noreferrer">Resend</a> account. With it off, you pass each link on yourself.</p><form method="post" action="/admin/email"><label for="key">Your Resend API key</label><input id="key" name="key" type="password" autocomplete="off" required><label for="from">Sender, on a domain verified in Resend</label><input id="from" name="from" required placeholder="Second Brain &lt;brain@yourcompany.com&gt;"><button class="quiet" name="do" value="on">Turn email on</button></form>`}</div>`;
+    const orgForm = (label) => `<form method="post" action="/admin/github/start"><label for="org">Your GitHub organisation's name</label><input id="org" name="org" required pattern="[A-Za-z0-9-]{1,39}" autocapitalize="off"><button class="quiet">${label}</button></form>`;
+    const install = app && !installed ? `<p>${w.mode === "here" ? `The App is made. Install it on ${esc(app.org)}:` : `Your company's App is no longer installed on ${esc(app.org)}. Install it again: the Brains stay as they are.`}</p><p><a class="button" href="${esc(`${githubWeb}/apps/${app.slug}/installations/new`)}">Install on GitHub</a></p><p>If GitHub no longer shows the App, make it again:</p>${orgForm("Make the App again")}` : "";
+    const moveNow = installed && w.mode === "here" ? `<h2>GitHub</h2><div class="panel"><p>GitHub is connected, and your Brains are still kept on this connector.</p><p><a class="button" href="/admin/github/installed">Move the Brains to GitHub</a></p></div>` : "";
+    const missing = companyGone ? `<h2>The company Brain is missing</h2><div class="panel"><p><code>${esc(settings.companyRepo)}</code> is no longer in ${esc(app.org)} on GitHub. For 90 days after it was deleted, an owner of the organisation brings it back there: the organisation's <b>Settings</b>, then <b>Deleted repositories</b>, then <b>Restore</b>.</p>${owner ? `<p>If it cannot be brought back, start a new one. Everyone's own Brain stays as it is; the company's setup, skills and shared files start again.</p><form method="post" action="/admin/company-brain/new"><button class="quiet">Start a new company Brain</button></form>` : ""}</div>` : "";
+    const githubPanel = installed ? missing || moveNow : `<h2>GitHub</h2><div class="panel">${install || (w.mode === "here" ? `<p>Your Brains are kept on this connector, as plain text, with no earlier versions. In your company's own GitHub organisation every save keeps its history, and a Brain holds more. Connecting moves them there while everyone keeps working. You need to be an owner of the organisation; a free one is enough.</p>${orgForm("Connect GitHub")}` : `<p>Your Brains are in your GitHub organisation, and this connector can no longer open it. Connect it again: the Brains stay as they are.</p>${orgForm("Connect GitHub again")}`)}</div>`;
     const u = await up.state();
     const now2 = u.pending ? `Version ${esc(u.pending.version)} is ${u.pending.rollback ? "coming back" : "installing"}. It takes a few minutes.` : u.available ? `Version ${esc(u.available.version)} is ready${u.available.notes ? `: ${esc(sentence(u.available.notes))}` : "."}` : u.updatesEnded ? `Newer versions came out after ${esc(lic ? lic.updatesUntil : "")}, when your updates ended. Yours keeps working as it is; renew to get them.` : "You have the newest version.";
-    const failed = u.failed ? message({ text: `Version ${u.failed.version} did not start, so you are still on ${version}. Nothing was lost.` }) : "";
-    const updatesPanel = `<h2>Updates</h2><div class="panel">${failed}<p>${now2}</p><form method="post" action="/admin/updates" class="row"><select name="mode" aria-label="How updates install"><option value="approve"${u.mode === "approve" ? " selected" : ""}>Install when I approve</option><option value="auto"${u.mode === "auto" ? " selected" : ""}>Install by themselves</option></select><button class="quiet" name="do" value="mode">Save</button>${u.available && !u.pending ? '<button name="do" value="install">Install now</button>' : ""}${u.previous && !u.pending ? `<button class="quiet" name="do" value="rollback">Go back to version ${esc(u.previous.version)}</button>` : ""}</form></div>`;
-    const cs = p.role === "owner" && ghReady ? await companySetupNow() : null;
-    const preparedPeople = cs && cs.prepared && Array.isArray(cs.prepared.people) ? cs.prepared.people.length : 0;
-    const setupPanel = ghReady ? `<h2>Company setup</h2><div class="panel">${cs ? `<p><b>${esc(cs.company.brainName || cs.company.name)}</b>${preparedPeople ? `: ${preparedPeople} ${preparedPeople === 1 ? "person" : "people"} prepared` : ""}</p>` : ""}<form method="post" action="/admin/company-setup"><label for="brainName">Your Brain's name</label><input id="brainName" name="brainName" maxlength="60" value="${esc(cs ? cs.company.brainName : "")}"><label for="colour">Your colour</label><input id="colour" name="colour" maxlength="7" placeholder="#2470cf" pattern="#[0-9a-fA-F]{6}" value="${esc(cs ? cs.company.colour : "")}"><label for="workFocus">Most of the work here is</label><input id="workFocus" name="workFocus" maxlength="300" value="${esc(cs ? cs.company.workFocus : "")}"><label for="neverInAi">Never put into an AI, one per line</label><textarea id="neverInAi" name="neverInAi">
-${esc(cs ? cs.company.neverInAi.join("\n") : "")}</textarea><button class="quiet" name="do" value="fields">Save</button></form>${cs ? '<form method="post" action="/admin/company-setup"><button class="danger" name="do" value="remove">Remove the company setup</button></form>' : ""}</div>` : "";
-    const prepared = p.role === "owner" && ghReady ? `<h2>Prepared Brain</h2><div class="panel">${settings.prepared ? `<p>${esc(settings.prepared.name)}: ${settings.prepared.files} files, added ${esc(String(settings.prepared.at).slice(0, 10))}.</p>` : ""}<form method="post" action="/admin/prepared"><label for="prepared">${settings.prepared ? "A newer prepared Brain from Second Brain" : "The prepared Brain Second Brain sent you"}</label><textarea id="prepared" name="prepared" required></textarea><button>Check it</button></form></div>` : "";
-    const backup2 = `<h2>Backup</h2><div class="panel"><p>Brains are kept, with every earlier version, in your GitHub. This saves the workspace itself: people, roles and settings. Keep it somewhere safe.</p><div class="row"><a class="button quiet" href="/admin/backup">Download the workspace</a></div><form method="post" action="/admin/restore" enctype="application/x-www-form-urlencoded"><label for="restore">Restore from a download</label><textarea id="restore" name="backup" required></textarea><button class="quiet">Restore</button></form></div>`;
-    return html(200, await page("Your workspace", `<h1>${esc(settings.company || "Your workspace")}</h1>${message(msg)}${status}${connect}<h2>People</h2>${active.length ? `<table><thead><tr><th>Person</th><th>Role</th><th>How they work</th><th>State</th><th></th></tr></thead><tbody>${rows}</tbody></table>` : ""}${invite}${prepared}${suggestions}${p.role === "owner" ? setupPanel + updatesPanel + backup2 : ""}<p><a href="/welcome">Your own way in</a></p>`));
+    const failed = u.failed ? message({ text: `Version ${u.failed.version} did not start, so you are still on ${version}. Nothing was lost.` }) : u.refused && !u.pending ? message({ text: `Version ${u.refused.version} did not install by itself. ${u.refused.why}` }) : "";
+    const viaGitHub = deployRepo && !config.applyUpdate && !w.installed ? '<p class="muted">Updates install from this page once GitHub is connected. Until then, follow "Update by hand" in your guide.</p>' : "";
+    const updatesPanel = `<h2>Updates</h2><div class="panel">${failed}<p>${now2}</p>${viaGitHub || `<form method="post" action="/admin/updates" class="row"><select name="mode" aria-label="How updates install"><option value="approve"${u.mode === "approve" ? " selected" : ""}>Install when I approve</option><option value="auto"${u.mode === "auto" ? " selected" : ""}>Install by themselves</option></select><button class="quiet" name="do" value="mode">Save</button>${u.available && !u.pending ? '<button name="do" value="install">Install now</button>' : ""}${u.previous && !u.pending ? `<button class="quiet" name="do" value="rollback">Go back to version ${esc(u.previous.version)}</button>` : ""}</form>`}</div>`;
+    const backupPanel = `<h2>Backup</h2><div class="panel">${w.mode === "moving" ? "<p>Your Brains are moving to GitHub. The download and the restore are here once the move is done.</p>" : `<p>${w.mode === "github" ? "Your Brains are in your GitHub, with every earlier version. The download holds the workspace itself: its people, their roles and its settings." : "The download holds the people, their roles, the settings and every Brain."} Keep it somewhere safe.</p><div class="row"><a class="button quiet" href="/admin/backup">Download the workspace</a></div><form method="post" action="/admin/restore" enctype="multipart/form-data"><label for="restore">Restore from a download</label><input id="restore" name="backup" type="file" accept=".json,application/json" required><label class="check"><input type="checkbox" name="sure" value="yes" required> Replace what this workspace holds now</label><button class="quiet">Restore</button></form>`}</div>`;
+    return html(200, layout({ company: settings.company, title: "Your workspace", body: `${top}${prepared}${suggestions}${setupPanel}${emailPanel}${githubPanel}${updatesPanel}${backupPanel}${end}` }));
+  }
+  async function back(p, msg = null, shown = null, headers = {}) {
+    if (!msg && !shown) return redirect("/admin", headers);
+    if (msg && msg.text === COMPANY_GONE) msg = { ...msg, text: 'The company Brain is no longer in your GitHub organisation. This page says how to bring it back, under "The company Brain is missing".' };
+    else if (msg && msg.text === NOT_REACHED && p.role === "owner") msg = { ...msg, text: "Your company's GitHub needs connecting again. This page shows how, under GitHub." };
+    await store.put(`notice:${p.id}`, { sealed: await seal(secret, JSON.stringify({ msg, shown })), exp: now() + 12e4 });
+    return redirect("/admin?n=1", headers);
+  }
+  async function noticeFor(p) {
+    const n = await store.take(`notice:${p.id}`);
+    if (!n || n.exp <= now()) return {};
+    try {
+      return JSON.parse(await unseal(secret, n.sealed));
+    } catch {
+      return {};
+    }
   }
   async function claimPage(msg) {
-    return html(200, await page("Set up your connector", `<h1>Set up your Second Brain</h1>${message(msg)}<form method="post" action="/admin/claim" class="panel"><label for="licence">Your company licence, from your purchase email</label><textarea id="licence" name="licence" required></textarea><label for="name">Your name</label><input id="name" name="name" required autocomplete="name"><label for="email">Your work email</label><input id="email" name="email" type="email" required autocomplete="email"><label for="flavor">How you work</label><select id="flavor" name="flavor"><option value="cloud-first">In my chat (Claude or ChatGPT)</option><option value="local-first">On my computer (the Second Brain app)</option></select><button>Continue</button></form>`, { narrow: true }));
+    return html(200, await page("Set up your connector", `<h1>Set up your Second Brain</h1>${message(msg)}<form method="post" action="/admin/claim" class="panel"><label for="licence">Your company licence, from your purchase email</label><textarea id="licence" name="licence" required></textarea><label for="name">Your name</label><input id="name" name="name" required autocomplete="name"><label for="email">Your work email</label><input id="email" name="email" type="email" required autocomplete="email">${secure ? `<label for="flavor">How you work</label><select id="flavor" name="flavor">${WAY_ORDER.map((w) => `<option value="${w}">${WORK_MINE[w]}</option>`).join("")}</select>` : ""}<button>Continue</button></form>`, { narrow: true }));
   }
   async function claim(req) {
     if (!sameSite(req)) return html(403, await page("Not allowed", "<h1>Not allowed</h1>"));
@@ -4496,15 +5281,23 @@ ${esc(cs ? cs.company.neverInAi.join("\n") : "")}</textarea><button class="quiet
     const f = await form(req);
     const r = await readLicence(f.get("licence"), licenceKeys, now());
     if (r.problem) return claimPage({ text: r.problem });
-    const flavor = FLAVORS.includes(f.get("flavor")) && r.licence.flavors.includes(f.get("flavor")) ? f.get("flavor") : r.licence.flavors[0];
-    await store.put("licence", { text: r.text, licence: r.licence, checked: now(), reachable: true });
-    await store.put("settings", { ...await settingsOf(), company: r.licence.company.name, companyRepo: "company-brain", since: new Date(now()).toISOString() });
-    const added = await people.add({ name: f.get("name"), email: f.get("email"), role: "owner", flavor, licence: r.licence, repo: null, status: "active" });
-    if (added.problem) return claimPage({ text: added.problem });
-    const owner = added.person;
-    owner.repo = brainRepoName(owner);
-    await people.update(owner);
-    return redirect("/admin", { "set-cookie": setCookie(await people.newBrowser(owner)) });
+    const flavor = !secure ? "local-first" : wayAllowed(r.licence, f.get("flavor")) && WAYS.includes(f.get("flavor")) ? f.get("flavor") : r.licence.flavors[0];
+    if (!wayAllowed(r.licence, flavor)) return claimPage({ text: "This licence covers the chat only, and Claude and ChatGPT can't reach a connector on your own computer. Put the connector on a host, as the owner guide shows." });
+    const done = await oneAtATime("claimlock", 3e4, async () => {
+      if ((await people.people()).some((x) => x.role === "owner")) return redirect("/admin");
+      await store.put("licence", { text: r.text, licence: r.licence, checked: now(), reachable: true });
+      await store.put("settings", { ...await settingsOf(), company: r.licence.company.name, companyRepo: COMPANY_REPO, brains: "here", since: new Date(now()).toISOString() });
+      const added = await people.add({ name: f.get("name"), email: f.get("email"), role: "owner", flavor, licence: r.licence, repo: null, status: "active" });
+      if (added.problem) return claimPage({ text: added.problem });
+      const owner = added.person;
+      owner.repo = brainRepoName(owner);
+      await people.amend(owner.id, (y) => {
+        y.repo = owner.repo;
+      });
+      await ensureBrain(owner).catch(() => false);
+      return redirect("/admin", { "set-cookie": setCookie(await people.newBrowser(owner)) });
+    });
+    return done || redirect("/admin");
   }
   async function recover(req) {
     if (!sameSite(req)) return html(403, await page("Not allowed", "<h1>Not allowed</h1>"));
@@ -4514,12 +5307,12 @@ ${esc(cs ? cs.company.neverInAi.join("\n") : "")}</textarea><button class="quiet
     const r = await readLicence(f.get("licence"), licenceKeys, now());
     if (!l || !owner || r.problem || r.licence.id !== l.licence.id || emailOf(f.get("email")) !== owner.email) return html(400, await page("Sign in", `<h1>That did not match</h1><p><a href="/admin">Try again</a></p>`, { narrow: true }));
     await people.audit(owner.id, "owner signed in with the licence", owner.id);
-    return redirect("/admin", { "set-cookie": setCookie(await people.newBrowser(owner)) });
+    return redirect(f.get("next") ? nextOf(f.get("next")) : "/admin", { "set-cookie": setCookie(await people.newBrowser(owner)) });
   }
   async function githubStart(req, p) {
     const f = await form(req);
     const org = String(f.get("org") || "").trim();
-    if (!/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/.test(org)) return adminPage(p, { text: "That is not a GitHub organisation name." });
+    if (!/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/.test(org)) return back(p, { text: "That is not a GitHub organisation name." });
     const state = randomToken();
     await store.put(`ghstate:${state}`, { person: p.id, org, exp: now() + 36e5 });
     const settings = await settingsOf();
@@ -4529,14 +5322,16 @@ ${esc(cs ? cs.company.neverInAi.join("\n") : "")}</textarea><button class="quiet
   async function githubBack(req, p) {
     const q = new URL(req.url).searchParams;
     const s = await store.take(`ghstate:${q.get("state") || "-"}`);
-    if (!s || s.exp <= now() || s.person !== p.id) return adminPage(p, { text: "That GitHub step had ended. Press Connect GitHub again." });
+    if (!s || s.exp <= now() || s.person !== p.id) return back(p, { text: "That GitHub step had ended. Press Connect GitHub again." });
     let app;
     try {
       app = await gh.convert(q.get("code"));
     } catch (e) {
-      return adminPage(p, { text: `GitHub did not finish: ${e.message}` });
+      if (!(e instanceof GitHubError)) throw e;
+      log({ event: "github", status: e.status });
+      return back(p, { text: "GitHub did not finish making the App. Press Connect GitHub again." });
     }
-    if (String(app.owner || "").toLowerCase() !== s.org.toLowerCase()) return adminPage(p, { text: `The App was made under ${app.owner}, not ${s.org}. Make it in the organisation.` });
+    if (String(app.owner || "").toLowerCase() !== s.org.toLowerCase()) return back(p, { text: `The App was made under ${app.owner}, not ${s.org}. Make it in the organisation.` });
     await store.put("github", { sealed: await seal(secret, JSON.stringify({ ...app, org: s.org })), at: new Date(now()).toISOString() });
     await people.audit(p.id, "GitHub App made", null);
     return redirect(`${githubWeb}/apps/${encodeURIComponent(app.slug)}/installations/new`);
@@ -4547,102 +5342,276 @@ ${esc(cs ? cs.company.neverInAi.join("\n") : "")}</textarea><button class="quiet
     const client = gh.as(app);
     let installationId;
     try {
-      installationId = await client.installation();
+      installationId = await client.installation({ fresh: true });
     } catch (e) {
-      return adminPage(p, { text: `${e.message}. Install the App on your organisation, then come back.` });
+      if (!(e instanceof GitHubError)) throw e;
+      return back(p, { text: e.lost ? `The App is not installed on ${app.org} yet. Install it there, then come back.` : trouble(e) });
     }
+    const before = await where();
+    if (before.restoring) return back(p, { text: "Finish restoring the workspace first." });
     await store.put("github", { sealed: await seal(secret, JSON.stringify({ ...app, installationId })), at: new Date(now()).toISOString() });
-    const b = await brainsOf();
-    try {
-      await b.ensureCompany(content.COMPANY_START || []);
-      for (const x of await people.people()) if (x.status !== "removed" && x.repo) await b.ensurePerson(x, () => people.update(x));
-    } catch (e) {
-      return adminPage(p, { text: `GitHub is connected, but a Brain could not be made: ${e.message}` });
-    }
     await people.audit(p.id, "GitHub connected", null);
-    return adminPage(p, { ok: true, text: "GitHub is connected. The company Brain and yours are made." });
+    if (before.mode === "here" || before.settings.brains === "moving") {
+      await store.put("settings", { ...await settingsOf(), brains: "moving" });
+      if (!await store.get("move")) await store.put("move", { by: p.id, started: stamp(), made: [] });
+      return redirect("/admin/github/move");
+    }
+    const b = before.settings.brains === "github" ? null : await brainsOf();
+    try {
+      if (b) await b.ensureCompany(content.COMPANY_START || []);
+    } catch (e) {
+      if (!(e instanceof GitHubError)) throw e;
+      log({ event: "github", status: e.status });
+      return back(p, { text: `GitHub is connected again, and the company Brain could not be opened yet. ${trouble(e)}` });
+    }
+    return back(p, { ok: true, text: "GitHub is connected again." });
+  }
+  const MOVE = { calls: 38, ms: 8e3, inline: 5e5, small: 6e4, blobs: 10 };
+  async function oneAtATime(key, ms, fn) {
+    const held2 = await store.get(key);
+    if (held2 && now() - held2.at < ms) return null;
+    if (!await store.swap(key, held2, { at: now() })) return null;
+    try {
+      return await fn();
+    } finally {
+      await store.del(key);
+    }
+  }
+  async function moveStep(w, by = null, { calls = MOVE.calls } = {}) {
+    const started = Date.now();
+    const from = ghCalls;
+    let storeCalls = 0;
+    const counted = Object.fromEntries(Object.entries(store).map(([k, f]) => [k, typeof f === "function" ? (...a) => {
+      storeCalls += 1;
+      return f(...a);
+    } : f]));
+    const mk = kept({ store: counted, now });
+    const used = () => ghCalls - from + storeCalls;
+    const room = (needs) => used() + needs <= calls && Date.now() - started < MOVE.ms;
+    const { app, settings } = w;
+    const ghc = asApp(app);
+    const move = await counted.get("move") || { by, started: stamp(), made: [] };
+    const names = new Map((await counted.list("person:")).map((r) => r.value).filter((x) => x.repo).map((x) => [x.repo, x.name]));
+    const describe = (b) => b === settings.companyRepo ? `${settings.company}: the company's shared Brain` : `${names.get(b) || "A person"}'s Second Brain`;
+    async function moveBrain(b) {
+      if (!room(5)) return { done: false };
+      const there = await ghc.exists(b);
+      if (there && !move.made.includes(b)) return { problem: `Your GitHub organisation already has a repository named ${b}, which this connector did not make. Rename or delete it on GitHub, then press Continue.` };
+      if (!move.made.includes(b)) {
+        move.made.push(b);
+        await counted.put("move", move);
+      }
+      if (!there) await ghc.createRepo(b, describe(b));
+      let sent = /* @__PURE__ */ new Map();
+      for (; ; ) {
+        if (!room(8)) return { done: false };
+        const k = await mk.client.files(b);
+        const g = await ghc.files(b);
+        const onGh = new Map(g.files.map((f) => [f.path, f.sha]));
+        const odd = (move.odd || {})[b] ||= {};
+        let found = false;
+        for (const f of k.files) if (sent.get(f.path) === f.sha && onGh.get(f.path) !== f.sha && odd[f.path] !== f.sha) {
+          odd[f.path] = f.sha;
+          found = true;
+        }
+        if (found) {
+          move.odd = { ...move.odd || {}, [b]: odd };
+          await counted.put("move", move);
+        }
+        const want = k.files.filter((f) => onGh.get(f.path) !== f.sha && odd[f.path] !== f.sha).sort((x, y) => x.size - y.size);
+        const here = new Set(k.files.map((f) => f.path));
+        const extra = g.files.filter((f) => !here.has(f.path)).map((f) => ({ path: f.path, text: null }));
+        if (!want.length && !extra.length) {
+          if (await mk.markMoved(b, k.commit)) return { done: true };
+          continue;
+        }
+        const empty = want.some((f) => f.size === 0) ? 1 : 0;
+        const mostBlobs = Math.max(0, Math.min(MOVE.blobs, calls - used() - 5 - empty));
+        const part = [];
+        let inline = 0;
+        let blobs = 0;
+        for (const f of want) {
+          if (f.size <= MOVE.small) {
+            if (inline + f.size > MOVE.inline) continue;
+            inline += f.size;
+          } else {
+            if (blobs >= mostBlobs) continue;
+            blobs += 1;
+          }
+          part.push(f);
+        }
+        if (!room(5 + blobs + empty) || !part.length && !extra.length) return { done: false };
+        const t = part.length ? await mk.client.texts(b, part.map((f) => f.path)) : { files: [] };
+        await ghc.commit(b, [...t.files.map((f) => ({ path: f.path, text: f.text })), ...extra], "Move the Brain to GitHub", { at: g.at });
+        sent = new Map(t.files.map((f) => [f.path, f.sha]));
+      }
+    }
+    async function moveSuggestions(b) {
+      if (!room(1)) return false;
+      for (const n of await mk.waiting(b)) {
+        if (!room(2)) return false;
+        const s = await mk.client.suggestion(b, n);
+        if (!s) continue;
+        if (!room(17 + blobCalls(s.changes))) return false;
+        let sent = null;
+        try {
+          sent = await ghc.suggest(b, s.changes, { title: s.title, body: s.body, branch: s.branch || `suggest/moved-${n}`, resumed: true });
+        } catch (e) {
+          if (!e || !e.nothing) throw e;
+        }
+        if (!await mk.takeSuggestion(b, n)) {
+          if (sent && sent.open) await ghc.decline(b, sent.number).catch(() => {
+          });
+          continue;
+        }
+        const skills = await counted.take(noteOf("here", n));
+        if (skills && sent && sent.open) await counted.put(noteOf("github", sent.number), skills);
+      }
+      return true;
+    }
+    const all = await mk.all();
+    const waiting = all.filter((x) => !x.moved && !x.gone);
+    let moved2 = 0;
+    for (const x of waiting) {
+      const r = await moveBrain(x.brain);
+      if (r.problem) return r;
+      if (!r.done) break;
+      moved2 += 1;
+    }
+    if (moved2 < waiting.length) return { left: waiting.length - moved2, of: all.length };
+    if (all.some((x) => x.brain === settings.companyRepo) && !await moveSuggestions(settings.companyRepo)) return { left: 0, of: all.length };
+    if (!room(5)) return { left: 0, of: all.length };
+    await mk.forget();
+    await counted.put("settings", { ...await counted.get("settings") || {}, brains: "github" });
+    await counted.delMany(["move", "company-skills"]);
+    await people.audit(move.by || by, "moved the Brains to GitHub", String(all.length));
+    return { done: true, of: all.length };
+  }
+  async function movePage(p, req) {
+    const w = await where();
+    if (w.mode !== "moving" || !w.installed) return redirect("/admin");
+    const again = (after, tried2 = 0) => ({ refresh: { after, to: `/admin/github/move${tried2 ? `?tried=${tried2}` : ""}` }, narrow: true });
+    const tried = Math.min(99, Math.max(0, Number.parseInt(new URL(req.url).searchParams.get("tried") || "0", 10) || 0));
+    const working = "Everyone keeps working while this runs. You can leave this page and come back.";
+    let r;
+    try {
+      r = await oneAtATime("movelock", 6e4, () => moveStep(w, p.id));
+    } catch (e) {
+      if (!(e instanceof GitHubError)) throw e;
+      log({ event: "github", status: e.status });
+      if (e.lost) return back(p, { text: "The move is waiting: your company's App is no longer installed on its GitHub organisation." });
+      if (tried >= 7) return html(200, await page("Moving to GitHub", `<h1>Moving your Brains to GitHub</h1><p>GitHub has not taken this step for a while. On GitHub, check that your company's App is installed on ${esc(w.app.org)} with access to all repositories, then press Continue. Your connector also tries again by itself every day.</p><p><a class="button" href="/admin/github/move">Continue</a></p><p class="muted">${working}</p>`, { narrow: true }));
+      return html(200, await page("Moving to GitHub", `<h1>Moving your Brains to GitHub</h1><p>GitHub did not take the last step. This page tries again by itself.</p><p class="muted">${working}</p>`, again(e.status === 403 || e.status === 429 ? 60 : 15, tried + 1)));
+    }
+    if (r === null) return html(200, await page("Moving to GitHub", `<h1>Moving your Brains to GitHub</h1><p class="muted">${working}</p>`, again(3)));
+    if (r.done) return back(p, { ok: true, text: `GitHub is connected. ${r.of === 1 ? "The Brain is" : `All ${r.of} Brains are`} in your GitHub now, and every save from here on is kept there with its history.` });
+    if (r.problem) return html(200, await page("Moving to GitHub", `<h1>Moving your Brains to GitHub</h1>${message({ text: r.problem })}<p><a class="button" href="/admin/github/move">Continue</a></p><p class="muted">${working}</p>`, { narrow: true }));
+    return html(200, await page("Moving to GitHub", `<h1>Moving your Brains to GitHub</h1><p>${r.of - r.left} of ${r.of} moved.</p><p class="muted">${working}</p>`, again(1)));
   }
   async function inviteSomeone(req, p) {
     const f = await form(req);
     const l = await licence({ check: false });
-    if (l && l.withdrawn) return adminPage(p, { text: "The licence was withdrawn: nobody can be invited." });
-    const b = await brainsOf();
-    if (!b) return adminPage(p, { text: "Connect GitHub first." });
+    if (l && l.withdrawn) return back(p, { text: "The licence was withdrawn: nobody can be invited." });
+    if (!secure) return back(p, { text: ONLY_HERE });
+    const { b, why } = await reach();
+    if (!b) return back(p, { text: why });
     const role = f.get("role") === "admin" ? "admin" : "member";
-    const added = await people.add({ name: f.get("name"), email: f.get("email"), role, flavor: f.get("flavor"), by: p.id, licence: l && l.licence });
-    if (added.problem) return adminPage(p, { text: added.problem });
+    if (!waysFor(l && l.licence).includes(f.get("flavor"))) return back(p, { text: "Your licence does not include that way of working." });
+    const mail = await mailer();
+    const added = await oneAtATime("seatlock", 15e3, () => people.add({ name: f.get("name"), email: f.get("email"), role, flavor: f.get("flavor"), by: p.id, licence: l && l.licence, shown: !mail }));
+    if (!added) return back(p, { text: "Someone else was added in the same moment. Press Invite again." });
+    if (added.problem) return back(p, { text: added.problem });
     const x = added.person;
     x.repo = brainRepoName(x);
-    await people.update(x);
+    await people.amend(x.id, (y) => {
+      y.repo = x.repo;
+    });
     try {
-      await b.ensurePerson(x, () => people.update(x));
+      await b.ensurePerson(x, () => people.amend(x.id, (y) => {
+        y.repoMade = true;
+      }));
     } catch (e) {
-      return adminPage(p, { text: `${x.name} is invited, but their Brain could not be made yet: ${e.message}. It is made when GitHub answers.` });
+      if (!(e instanceof GitHubError)) throw e;
+      log({ event: "github", status: e.status });
     }
-    const url = `${base}/invite?t=${added.invite}`;
-    if (!await sendInvitation(p, x, url)) return adminPage(p, { text: `${x.name} is invited, but the email could not be sent. Press Email a new invitation next to their name in a minute.` });
-    return adminPage(p, { ok: true, text: `${x.name} is invited: the invitation went to ${x.email}.` });
+    return invitation(p, x, added.invite, mail);
   }
-  async function sendInvitation(p, x, url) {
-    try {
-      await email.send({ to: x.email, subject: `${(await settingsOf()).company}: your Second Brain`, text: `${p.name} invited you to your company's Second Brain. Open this link to join (it works once, for 14 days):
+  async function invitation(p, x, token2, mail, again = false) {
+    if (mail) {
+      try {
+        await mail.send({ to: x.email, subject: `${(await settingsOf()).company}: your Second Brain`, text: `${p.name} invited you to your company's Second Brain. Open this link to join (it works once, for 14 days):
 
-${url}` });
-      return true;
-    } catch {
-      log({ event: "email failed" });
-      return false;
+${base}/invite?t=${token2}` });
+        return back(p, { ok: true, text: again ? `A new invitation went to ${x.email}. The earlier one no longer works.` : `${x.name} is invited: the invitation went to ${x.email}.` });
+      } catch {
+        log({ event: "email failed" });
+      }
     }
+    const url = `${base}/invite?t=${mail ? await people.invite(x.id, { shown: true }) : token2}`;
+    return back(p, mail ? { text: `The email to ${x.email} could not be sent. Pass this invitation on yourself.` } : null, { kind: "invite", name: x.name, url });
   }
   async function personAction(p, id, act, req) {
     const x = await people.person(id);
-    if (!x || x.status === "removed") return adminPage(p, { text: "Not in the workspace." });
+    if (!x || x.status === "removed") return back(p, { text: "Not in the workspace." });
     if (act === "flavor") return changeFlavor(p, x, (await form(req)).get("flavor"));
     if (act === "owner") return handOver(p, x, await form(req));
-    if (x.role === "owner" || x.role === "admin" && p.role !== "owner") return adminPage(p, { text: "Only the owner can do that." });
+    if (x.role === "owner" || x.role === "admin" && p.role !== "owner") return back(p, { text: "Only the owner can do that." });
     if (act === "remove") {
       const r = await people.remove(id, p.id);
-      return adminPage(p, r.problem ? { text: r.problem } : { ok: true, text: `${x.name} is removed. Their seat is free, and every app they connected stopped working for them.` });
+      return back(p, r.problem ? { text: r.problem } : { ok: true, text: `${x.name} is removed. Their seat is free, and every app they connected stopped working for them.` });
     }
+    const mail = await mailer();
     if (act === "signout") {
-      if (x.status !== "active") return adminPage(p, { text: `${x.name} has not joined yet.` });
+      if (x.status !== "active") return back(p, { text: `${x.name} has not joined yet.` });
       await people.signOutAll(id, p.id);
-      return adminPage(p, { ok: true, text: `${x.name} is signed out everywhere: every browser and app they connected stopped. They keep their seat and their Brain, and sign in again with their email.` });
+      return back(p, { ok: true, text: `${x.name} is signed out everywhere: every browser and app they connected stopped. They keep their seat and their Brain, and sign in again with ${mail ? "their email" : "a sign-in link from the owner"}.` });
     }
     if (act === "link") {
       if (x.status === "invited") {
-        const url = `${base}/invite?t=${await people.invite(id)}`;
-        if (!await sendInvitation(p, x, url)) return adminPage(p, { text: "The email could not be sent. Try again in a minute." });
-        await people.audit(p.id, "sent an invitation again", x.id);
-        return adminPage(p, { ok: true, text: `A new invitation went to ${x.email}. The earlier one no longer works.` });
+        const t2 = await people.invite(id, { shown: !mail });
+        await people.audit(p.id, "made a new invitation", x.id);
+        try {
+          await ensureBrain(x);
+        } catch (e) {
+          if (!(e instanceof GitHubError)) throw e;
+          log({ event: "github", status: e.status });
+        }
+        return invitation(p, x, t2, mail, true);
       }
-      const t = await people.signInLink(id);
-      try {
-        await email.send({ to: x.email, subject: `${(await settingsOf()).company}: sign in to your Second Brain`, text: `Open this link to sign in to your company's Second Brain (it works once):
+      if (mail) {
+        const t2 = await people.signInLink(id);
+        try {
+          await mail.send({ to: x.email, subject: `${(await settingsOf()).company}: sign in to your Second Brain`, text: `Open this link to sign in to your company's Second Brain (it works once):
 
-${base}/signin/link?t=${t}` });
-      } catch {
-        log({ event: "email failed" });
-        return adminPage(p, { text: "The email could not be sent. Try again in a minute." });
+${base}/signin/link?t=${t2}` });
+        } catch {
+          log({ event: "email failed" });
+          return back(p, { text: "The email could not be sent. Try again in a minute." });
+        }
+        await people.audit(p.id, "sent a sign-in link", x.id);
+        return back(p, { ok: true, text: `A sign-in link went to ${x.name}'s email.` });
       }
-      await people.audit(p.id, "sent a sign-in link", x.id);
-      return adminPage(p, { ok: true, text: `A sign-in link went to ${x.name}'s email.` });
+      if (p.role !== "owner") return back(p, { text: "With email off, only the owner makes a sign-in link." });
+      const t = await people.signInLink(id, { shown: true, by: p.id });
+      await people.audit(p.id, "made a sign-in link to pass on", x.id);
+      return back(p, null, { kind: "signin", name: x.name, url: `${base}/signin/link?t=${t}` });
     }
-    return adminPage(p, { text: "Unknown action." });
+    return back(p, { text: "Unknown action." });
   }
   async function changeFlavor(p, x, flavor) {
-    if (x.id !== p.id && (x.role === "owner" || x.role === "admin" && p.role !== "owner")) return adminPage(p, { text: "Only the owner can do that." });
+    if (x.id !== p.id && (x.role === "owner" || x.role === "admin" && p.role !== "owner")) return back(p, { text: "Only the owner can do that." });
     const l = await licenceOf();
-    if (!l || !l.licence.flavors.includes(flavor)) return adminPage(p, { text: "Your licence does not include that way of working." });
-    if (flavor === x.flavor) return adminPage(p);
+    if (!secure && flavor !== "local-first" && l && wayAllowed(l.licence, flavor)) return back(p, { text: ONLY_HERE });
+    if (!l || !waysFor(l.licence).includes(flavor)) return back(p, { text: "Your licence does not include that way of working." });
+    if (flavor === x.flavor) return back(p);
     const r = await people.change(x.id, { flavor }, p.id);
-    if (r.problem) return adminPage(p, { text: r.problem });
-    const local = flavor === "local-first";
-    if (x.id === p.id) return adminPage(r.person, { ok: true, text: `You now work ${local ? "on your computer" : "in your chat"}. Your own page shows how to start.` });
+    if (r.problem) return back(p, { text: r.problem });
+    if (x.id === p.id) return back(r.person, { ok: true, text: `You now work ${NOW_YOU[flavor]}. Your own page shows how to start.` });
     let told = false;
-    if (x.status === "active") {
+    const mail = x.status === "active" ? await mailer() : null;
+    if (mail) {
       try {
-        await email.send({ to: x.email, subject: `${(await settingsOf()).company}: how you use your Second Brain changed`, text: `${p.name} changed how you use your company's Second Brain: you now use it ${local ? "on your computer, with the Second Brain app" : "in your chat, with Claude or ChatGPT"}. Your Brain stays as it is. Your page shows how to start:
+        await mail.send({ to: x.email, subject: `${(await settingsOf()).company}: how you use your Second Brain changed`, text: `${p.name} changed how you use your company's Second Brain: you now use it ${NOW_WITH[flavor]}. Your Brain stays as it is. Your page shows how to start:
 
 ${base}/welcome` });
         told = true;
@@ -4650,41 +5619,55 @@ ${base}/welcome` });
         log({ event: "email failed" });
       }
     }
-    return adminPage(p, { ok: true, text: `${x.name} now works ${local ? "on their computer" : "in their chat"}.${told ? " An email told them how to start." : ""}` });
+    return back(p, { ok: true, text: `${x.name} now works ${NOW_THEY[flavor]}.${told ? " An email told them how to start." : x.status === "active" ? " Their own page shows them how to start." : ""}` });
+  }
+  async function deleteBrainOf(p, id, f) {
+    const x = await people.person(id);
+    if (!x || x.status !== "removed" || !x.repo) return back(p, { text: "Not in the workspace." });
+    const w = await where();
+    if (w.restoring) return back(p, { text: "The workspace is being restored. Try again once every part is in." });
+    if (w.mode !== "here") return back(p, { text: `${x.name}'s Brain is in your GitHub organisation. Delete it there.` });
+    if (!(await keeper.all()).some((b) => b.brain === x.repo)) return back(p, { text: `${x.name}'s Brain is no longer kept here.` });
+    if (f.get("confirm") !== "yes") return html(200, await page("Delete a Brain", `<h1>Delete ${esc(x.name)}'s Brain?</h1><p>Everything ${esc(x.name)} saved is deleted from this connector and cannot be brought back. A workspace download made earlier still holds it.</p><form method="post" action="/admin/people/${esc(x.id)}/brain" class="panel">${hidden({ confirm: "yes" })}<button class="danger">Delete ${esc(x.name)}'s Brain</button></form><p><a href="/admin">Cancel</a></p>`, { narrow: true }));
+    await keeper.remove(x.repo);
+    await people.audit(p.id, "deleted the Brain of", x.id);
+    return back(p, { ok: true, text: `${x.name}'s Brain is deleted.` });
   }
   async function handOver(p, x, f) {
-    if (p.role !== "owner") return adminPage(p, { text: "Only the owner can do that." });
+    if (p.role !== "owner") return back(p, { text: "Only the owner can do that." });
+    const mail = await mailer();
     if (f.get("confirm") !== "yes") {
-      return html(200, await page("Hand over", `<h1>Make ${esc(x.name)} the owner?</h1><p>${esc(x.name)} then manages the workspace, its updates and its backup, and can get back in with the licence. You stay as an admin.</p><form method="post" action="/admin/people/${esc(x.id)}/owner" class="panel">${hidden({ confirm: "yes" })}<label class="check"><input type="checkbox" name="leave" value="yes"> I am leaving: remove me from the workspace</label><button>Make ${esc(x.name)} the owner</button></form><p><a href="/admin">Cancel</a></p>`, { narrow: true }));
+      const byHand = !mail && x.unconfirmed ? `<p>${esc(x.name)} joined with a link passed on by hand, so nothing proves who opened it. Hand over only when you know it was them.</p>` : "";
+      return html(200, await page("Hand over", `<h1>Make ${esc(x.name)} the owner?</h1><p>${esc(x.name)} then manages the workspace, its updates and its backup, and can get back in with the licence. You stay as an admin.</p>${byHand}<form method="post" action="/admin/people/${esc(x.id)}/owner" class="panel">${hidden({ confirm: "yes" })}<label class="check"><input type="checkbox" name="leave" value="yes"> I am leaving: remove me from the workspace</label><button>Make ${esc(x.name)} the owner</button></form><p><a href="/admin">Cancel</a></p>`, { narrow: true }));
     }
     const leave = f.get("leave") === "yes";
-    const r = await people.handOver(p.id, x.id, { leave });
-    if (r.problem) return adminPage(p, { text: r.problem });
-    try {
-      await email.send({ to: x.email, subject: `${(await settingsOf()).company}: you are the owner of your Second Brain`, text: `${p.name} made you the owner of your company's Second Brain. You now manage its people, updates and backup:
+    const r = await people.handOver(p.id, x.id, { leave, byHand: !mail });
+    if (r.problem) return back(p, { text: r.problem });
+    if (mail) try {
+      await mail.send({ to: x.email, subject: `${(await settingsOf()).company}: you are the owner of your Second Brain`, text: `${p.name} made you the owner of your company's Second Brain. You now manage its people, updates and backup:
 
 ${base}/admin` });
     } catch {
       log({ event: "email failed" });
     }
     if (leave) return redirect("/", { "set-cookie": clearCookie });
-    return adminPage(await people.person(p.id), { ok: true, text: `${x.name} is the owner now, and you are an admin.` });
+    return back(await people.person(p.id), { ok: true, text: `${x.name} is the owner now, and you are an admin.` });
   }
   const JOINED = ["skill-map.md", COMPANY_SETUP_FILE];
   async function preparedStep(req, p) {
     const f = await form(req);
     const l = await licence();
     const r = await readPrepared(f.get("prepared") || "", releaseKeys, { licence: l && l.licence, now: now() });
-    if (r.problem) return adminPage(p, { text: r.problem });
-    const app = await appOf();
-    const settings = await settingsOf();
-    if (!app || !app.installationId) return adminPage(p, { text: "Connect GitHub first: the prepared Brain goes into the company Brain." });
-    const client = gh.as(app);
+    if (r.problem) return back(p, { text: r.problem });
+    const { client, settings, mode, why } = await where();
+    if (!client) return back(p, { text: why });
     let there;
     try {
       there = new Set((await client.files(settings.companyRepo)).files.map((x) => x.path));
     } catch (e) {
-      return adminPage(p, { text: `GitHub did not answer as expected: ${e.message}` });
+      if (!(e instanceof GitHubError)) throw e;
+      log({ event: "github", status: e.status });
+      return back(p, { text: e.said || `The company Brain could not be read. ${trouble(e)}` });
     }
     const { name, files } = r.prepared;
     const skills = liveCompanySkills((files.find((x) => x.path === "skill-map.md") || {}).text, new Set(files.map((x) => x.path)));
@@ -4694,59 +5677,104 @@ ${base}/admin` });
       const joins = (x) => there.has(x.path) && JOINED.includes(x.path);
       const row = (x) => `<li><code>${esc(x.path)}</code>${joins(x) ? ' <span class="muted">adds to the one there</span>' : there.has(x.path) ? ' <span class="muted">replaces the one there</span>' : ""}</li>`;
       const joined = files.filter(joins).length;
-      return html(200, await page("Prepared Brain", `<h1>Add ${esc(name)} to the company Brain?</h1><p>${files.length} files: ${files.filter((x) => !there.has(x.path)).length} new, ${files.filter((x) => there.has(x.path) && !joins(x)).length} replacing the ones there${joined ? `, ${joined} adding to the ones there` : ""}. Everything stays in your GitHub, with its history.</p>${holds ? `<p>It sets up <b>${esc(holds.company.brainName || holds.company.name)}</b> for everyone: your company's name, look and what never goes into an AI${heldPeople ? `, and what we prepared for ${heldPeople} of your people` : ""}.</p>` : ""}${skills.length ? `<h2>Skills for everyone</h2><ul>${skills.map((x) => `<li><b>${esc(x.name)}</b>${x.use ? `: ${esc(x.use)}` : ""}</li>`).join("")}</ul>` : ""}<details class="panel"><summary>Every file</summary><ul>${files.map(row).join("")}</ul></details><form method="post" action="/admin/prepared">${hidden({ prepared: r.text, confirm: "yes" })}<button>Add to the company Brain</button></form><p><a href="/admin">Cancel</a></p>`));
+      return html(200, await page("Prepared Brain", `<h1>Add ${esc(name)} to the company Brain?</h1><p>${files.length} files: ${files.filter((x) => !there.has(x.path)).length} new, ${files.filter((x) => there.has(x.path) && !joins(x)).length} replacing the ones there${joined ? `, ${joined} adding to the ones there` : ""}.${mode === "github" ? " Everything stays in your GitHub, with its history." : ""}</p>${holds ? `<p>It sets up <b>${esc(holds.company.brainName || holds.company.name)}</b> for everyone: your company's name, look and what never goes into an AI${heldPeople ? `, and what we prepared for ${heldPeople} of your people` : ""}.</p>` : ""}${skills.length ? `<h2>Skills for everyone</h2><ul>${skills.map((x) => `<li><b>${esc(x.name)}</b>${x.use ? `: ${esc(x.use)}` : ""}</li>`).join("")}</ul>` : ""}<details class="panel"><summary>Every file</summary><ul>${files.map(row).join("")}</ul></details><form method="post" action="/admin/prepared">${hidden({ prepared: r.text, confirm: "yes" })}<button>Add to the company Brain</button></form><p><a href="/admin">Cancel</a></p>`));
     }
     let added;
     const joinedWith = async (x) => {
       if (!JOINED.includes(x.path)) return x;
-      const held = await client.read(settings.companyRepo, x.path);
-      if (!held) return x;
-      if (x.path === "skill-map.md") return { path: x.path, text: skillMapJoined(x.text, held.text) };
-      const v = companySetupJoined(x.text, held.text);
+      const held2 = await client.read(settings.companyRepo, x.path);
+      if (!held2) return x;
+      if (x.path === "skill-map.md") return { path: x.path, text: skillMapJoined(x.text, held2.text) };
+      const v = companySetupJoined(x.text, held2.text);
       return v ? { path: x.path, text: `${JSON.stringify(v, null, 2)}
 ` } : x;
     };
     try {
       added = await changeCompanyBrain(client, settings.companyRepo, async () => ({ files: await Promise.all(files.map(joinedWith)), message: `Add ${name}, prepared by Second Brain`, inline: true }));
     } catch (e) {
-      return adminPage(p, { text: `The prepared Brain could not be added: ${e.message}` });
+      if (!(e instanceof GitHubError)) throw e;
+      log({ event: "github", status: e.status });
+      return back(p, { text: `The prepared Brain could not be added. ${trouble(e)}` });
     }
-    if (added.problem) return adminPage(p, { text: added.problem });
+    if (added.problem) return back(p, { text: added.problem });
     await store.put("settings", { ...await settingsOf(), prepared: { name, files: files.length, at: new Date(now()).toISOString(), made: r.prepared.made } });
     await people.audit(p.id, "added the prepared Brain", name);
-    return adminPage(p, { ok: true, text: `${name} is in the company Brain.${skills.length ? ` Its ${skills.length === 1 ? "skill reaches" : `${skills.length} skills reach`} everyone's AI.` : ""}` });
+    return back(p, { ok: true, text: `${name} is in the company Brain.${skills.length ? ` Its ${skills.length === 1 ? "skill reaches" : `${skills.length} skills reach`} everyone's AI.` : ""}` });
   }
-  async function suggestionAction(p, number, act) {
-    const app = await appOf();
-    const settings = await settingsOf();
-    if (!app || !app.installationId || !Number.isInteger(number)) return adminPage(p, { text: "Not found." });
-    const client = gh.as(app);
+  async function suggestionAction(p, number, act, from = null) {
+    const w = await where();
+    const { client, settings, mode } = w;
+    if (!client || !Number.isInteger(number)) return back(p, { text: "Not found." });
+    const at = await suggestionsAt(w);
+    if (from && from !== at) return back(p, { text: LOOK_AGAIN });
+    const asked = at === "here" ? keeper.client : mode !== "moving" ? client : w.installed ? asApp(w.app) : NO_GITHUB;
     let skills = [];
     try {
       if (act === "approve") {
-        skills = (await client.suggestionFiles(settings.companyRepo, number)).filter((f) => /^skills\/[^/]+\/SKILL\.md$/.test(f.path));
-        await client.approve(settings.companyRepo, number);
-      } else await client.decline(settings.companyRepo, number);
+        skills = (await asked.suggestionFiles(settings.companyRepo, number)).filter((f) => /^skills\/[^/]+\/SKILL\.md$/.test(f.path));
+        await asked.approve(settings.companyRepo, number);
+      } else await asked.decline(settings.companyRepo, number);
     } catch (e) {
-      return adminPage(p, { text: e.message });
+      if (!(e instanceof GitHubError)) throw e;
+      log({ event: "github", status: e.status });
+      if (at === "here" && mode === "moving" && (e.noBrain || e.status === 404 && !await keeper.client.exists(settings.companyRepo))) return back(p, { text: LOOK_AGAIN });
+      if (e.status === 404) return back(p, { text: "That suggestion is no longer waiting." });
+      const refused = act === "approve" && !e.said && e.status >= 405 && e.status < 500 && e.status !== 429;
+      return back(p, { text: !refused ? trouble(e) : mode === "github" ? "GitHub could not add this suggestion to the company Brain as it is now. Decline it, and ask for it again." : "The company Brain changed in the same moment. Press Approve again." });
     }
-    await store.del(`suggestion:${number}`);
     await people.audit(p.id, `${act}d a suggestion`, String(number));
-    if (act !== "approve") return adminPage(p, { ok: true, text: "Declined." });
+    const waits = `${WAITING}${new Date(now()).toISOString()}:${number}`;
+    await store.del(noteOf(at, number));
+    if (act === "approve" && skills.length) await store.put(waits, { files: skills.map((f) => ({ path: f.path, status: f.status, by: p.name })), tries: 0 });
+    if (act !== "approve") return back(p, { ok: true, text: "Declined." });
     let live;
     try {
-      live = await mapSkills(client, settings.companyRepo, skills, p);
+      live = await mapSkills(client, settings.companyRepo, skills, p, { most: 2 });
     } catch (e) {
-      return adminPage(p, { text: `Approved, but its skill could not be marked live in the skill map: ${e.message}` });
+      log({ event: "skill-map", error: String(e && e.name), status: e && e.status || null });
+      return back(p, { ok: true, text: `Approved: it is in the company Brain for everyone. ${skills.length === 1 ? "Its skill is" : `Its ${skills.length} skills are`} not in everyone's AI yet: that step did not go through, and your connector takes it again by itself within a day.` });
     }
-    return adminPage(p, { ok: true, text: `Approved: it is in the company Brain for everyone${live.length ? `, and ${live.length === 1 ? "its skill reaches" : `its ${live.length} skills reach`} everyone's AI` : ""}.` });
+    if (skills.length) await store.del(waits);
+    return back(p, { ok: true, text: `Approved: it is in the company Brain for everyone${live.length ? `, and ${live.length === 1 ? "its skill reaches" : `its ${live.length} skills reach`} everyone's AI` : ""}.` });
   }
-  async function mapSkills(client, repo, changed, p) {
+  async function mapWaitingSkills(w) {
+    if (!w.client || w.restoring || !w.settings.companyRepo) return;
+    const waiting = [];
+    let files = 0;
+    for (const r of await store.list(WAITING)) {
+      const mine = waitingFiles(r.value);
+      if (waiting.length && files + mine.length > 6) break;
+      waiting.push(r);
+      files += mine.length;
+    }
+    if (!waiting.length) return;
+    try {
+      await mapSkills(w.client, w.settings.companyRepo, waiting.flatMap((r) => waitingFiles(r.value)), { name: "" }, { most: 1 });
+      await store.delMany(waiting.map((r) => r.key));
+    } catch (e) {
+      log({ event: "skill-map", error: String(e && e.name), status: e && e.status || null });
+      const ended = waiting.filter((r) => (Number(r.value.tries) || 0) >= 13);
+      const again = waiting.filter((r) => !ended.includes(r));
+      if (ended.length) await store.delMany(ended.map((r) => r.key));
+      if (again.length) await store.putMany(again.map((r) => [r.key, { ...r.value, tries: (Number(r.value.tries) || 0) + 1 }]));
+    }
+  }
+  async function mapSkills(client, repo, changed, p, { most = 3 } = {}) {
     if (!changed.length) return [];
     let live = [];
+    const texts = async (paths) => {
+      if (client.texts) return new Map((await client.texts(repo, paths)).files.map((f) => [f.path, f.text]));
+      const out = /* @__PURE__ */ new Map();
+      for (const path of paths) {
+        const r = await client.read(repo, path);
+        if (r) out.set(path, r.text);
+      }
+      return out;
+    };
     const done = await changeCompanyBrain(client, repo, async () => {
-      const held = await client.read(repo, "skill-map.md");
-      let map = held ? held.text : "";
+      const got = await texts(["skill-map.md", ...new Set(changed.filter((f) => f.status !== "removed").map((f) => f.path))]);
+      const held2 = got.has("skill-map.md") ? got.get("skill-map.md") : null;
+      let map = held2 === null ? "" : held2;
       live = [];
       for (const f of changed) {
         const id = f.path.split("/")[1];
@@ -4754,44 +5782,253 @@ ${base}/admin` });
           map = skillMapWithout(map, id);
           continue;
         }
-        const s = await client.read(repo, f.path);
-        if (!s || !plainSkillText(s.text, id)) continue;
-        map = skillMapWith(map, id, skillDescription(s.text), p.name);
+        const text2 = got.get(f.path);
+        if (typeof text2 !== "string" || !plainSkillText(text2, id)) continue;
+        map = skillMapWith(map, id, skillDescription(text2), f.by || p.name);
         live.push(id);
       }
-      return (held ? map !== held.text : live.length) ? { files: [{ path: "skill-map.md", text: map }], message: live.length ? `Make ${live.join(", ")} live` : "Take removed skills out of the skill map" } : null;
-    });
+      return (held2 !== null ? map !== held2 : live.length) ? { files: [{ path: "skill-map.md", text: map }], message: live.length ? `Make ${live.join(", ")} live` : "Take removed skills out of the skill map" } : null;
+    }, { most });
     if (done && done.problem) throw new Error(done.problem);
     return live;
   }
-  const BACKED_UP = ["person:", "settings", "licence", "github", "updates", "client:"];
-  async function backup() {
-    const out = { kind: "second-brain-connector-backup", v: 1, at: new Date(now()).toISOString(), version, records: {} };
-    for (const prefix of BACKED_UP) for (const r of await store.list(prefix)) out.records[r.key] = r.value;
+  const BACKUP = "second-brain-connector-backup";
+  const ONE = ["settings", "licence", "github", "email", "updates"];
+  const MANY = ["person:", "client:", WAITING];
+  const PART = { bytes: 5e5, files: 1e3, lasts: HOUR2, again: 8, most: 500 };
+  const NOT_A_DOWNLOAD = "That is not a workspace download.";
+  const OTHER_OWNER = "That download is from another owner's workspace.";
+  const CHANGED2 = "A Brain changed while the download was made. Download the workspace again.";
+  async function records() {
+    const out = {};
+    const held2 = await store.getMany(ONE);
+    for (const [i, k] of ONE.entries()) if (held2[i]) out[k] = held2[i];
+    for (const prefix of MANY) for (const r of await store.list(prefix)) out[r.key] = r.value;
     return out;
   }
-  async function restore(text2, p) {
+  async function backupPlan() {
+    const w = await where();
+    if (w.restoring) return { problem: "The workspace is being restored. Download it once every part is in." };
+    if (w.mode === "moving") return { problem: "Your Brains are moving to GitHub. Download the workspace once the move is done." };
+    const parts = [[]];
+    const names = [];
+    let bytes = 0;
+    for (const t of w.mode === "here" ? await keeper.trees() : []) {
+      names.push(t.brain);
+      for (const [path, [, size2, id]] of Object.entries(t.files)) {
+        const weight = size2 + path.length + 16;
+        if (parts.at(-1).length && (bytes + weight > PART.bytes || parts.at(-1).length >= PART.files)) {
+          parts.push([]);
+          bytes = 0;
+        }
+        parts.at(-1).push([t.brain, path, id]);
+        bytes += weight;
+      }
+    }
+    return parts.length > PART.most ? { problem: "This workspace holds more than a download carries. Connect GitHub, which keeps every Brain with its history." } : { parts, names };
+  }
+  async function backupPart(p, id, n, parts, files, names) {
+    const texts = await keeper.textsOf(files.map(([b, , fid]) => [b, fid]));
+    const brainsIn = Object.fromEntries((n === 1 ? names : []).map((b) => [b, {}]));
+    let again = 0;
+    for (const [i, [b, path]] of files.entries()) {
+      let text2 = texts[i];
+      if (text2 === null) {
+        if (++again > PART.again) return null;
+        let f = null;
+        try {
+          f = await keeper.client.read(b, path);
+        } catch (e) {
+          if (!(e instanceof GitHubError)) throw e;
+        }
+        if (!f) continue;
+        text2 = f.text;
+      }
+      ;
+      (brainsIn[b] ||= {})[path] = text2;
+    }
+    return { kind: BACKUP, v: 2, at: stamp(), version, owner: p.email, id, part: n, parts, ...n === 1 ? { records: await records() } : {}, brains: brainsIn };
+  }
+  async function backupDownload(url, p) {
+    const day = stamp().slice(0, 10);
+    const file = (b) => new Response(JSON.stringify(b), { status: 200, headers: { "content-type": "application/json", "content-disposition": `attachment; filename="workspace-${day}${b.parts > 1 ? `-part-${b.part}-of-${b.parts}` : ""}.json"`, "cache-control": "no-store", ...SECURITY } });
+    try {
+      const id = url.searchParams.get("id");
+      if (id) {
+        const n = Number(url.searchParams.get("part"));
+        const plan2 = /^[A-Za-z0-9_-]{8,40}$/.test(id) && Number.isInteger(n) && n >= 1 && n <= PART.most ? await store.get(`backupplan:${id}:${n}`) : null;
+        if (!plan2 || plan2.exp <= now() || plan2.by !== p.id) return back(p, { text: "That download has ended. Download the workspace again." });
+        const b = await backupPart(p, id, n, plan2.parts, plan2.files, plan2.names || []);
+        return b ? file(b) : back(p, { text: CHANGED2 });
+      }
+      const plan = await backupPlan();
+      if (plan.problem) return back(p, { text: plan.problem });
+      const made2 = randomToken(12);
+      await people.audit(p.id, "workspace downloaded", null);
+      if (plan.parts.length === 1) {
+        const b = await backupPart(p, made2, 1, 1, plan.parts[0], plan.names);
+        return b ? file(b) : back(p, { text: CHANGED2 });
+      }
+      const count = plan.parts.length;
+      await store.putMany(plan.parts.map((files, i) => [`backupplan:${made2}:${i + 1}`, { exp: now() + PART.lasts, by: p.id, parts: count, files, ...i ? {} : { names: plan.names } }]));
+      return html(200, await page("Download the workspace", `<h1>Download the workspace</h1><p>It comes as ${count} files. Restoring takes all of them.</p><ol class="steps">${plan.parts.map((x, i) => `<li><a href="/admin/backup?id=${made2}&amp;part=${i + 1}">Part ${i + 1} of ${count}</a></li>`).join("")}</ol><p><a href="/admin">Back to your workspace</a></p>`, { narrow: true }));
+    } catch (e) {
+      if (!(e instanceof GitHubError)) throw e;
+      return back(p, { text: trouble(e) });
+    }
+  }
+  const filePath = (v) => typeof v === "string" && v.length > 0 && v.length <= 400 && !/[\u0000-\u001f\u007f]/.test(v) && v.split("/").every((x) => x && x !== "." && x !== "..");
+  const plainObject = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+  async function checkedRecords(given, p) {
+    const out = {};
+    const owners = [];
+    for (const [k, v] of Object.entries(given)) {
+      if (!plainObject(v) || !(ONE.includes(k) || MANY.some((x) => k.startsWith(x) && k.length > x.length))) return { problem: "That download holds something a workspace does not." };
+      if (k.startsWith("person:")) {
+        if (v.id !== k.slice("person:".length) || !/^[a-z0-9-]{1,60}$/.test(String(v.id)) || emailOf(v.email) !== v.email || !ROLES.includes(v.role) || !people.STATUSES.includes(v.status) || v.repo != null && !repoName(v.repo)) return { problem: NOT_A_DOWNLOAD };
+        if (v.role === "owner" && v.status === "active") owners.push(v);
+      }
+      out[k] = v;
+    }
+    if (owners.length !== 1 || owners[0].email !== p.email) return { problem: OTHER_OWNER };
+    const mine = await licenceOf();
+    const theirs = given.licence && given.licence.licence;
+    if (!mine || !theirs || theirs.id !== mine.licence.id) return { problem: "That download is from another company's workspace." };
+    const s = { ...given.settings || {} };
+    if (!repoName(s.companyRepo)) s.companyRepo = COMPANY_REPO;
+    if (!["here", "github"].includes(s.brains)) s.brains = given.github ? "github" : "here";
+    out.settings = s;
+    return { recs: out };
+  }
+  async function restoreRecords(recs) {
+    const [upd] = await store.getMany(["updates"]);
+    const was = new Map((await people.people()).map((x) => [x.id, x]));
+    const opens = async (v) => {
+      try {
+        await unseal(secret, String(v.sealed));
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    const put = [];
+    let owner = null;
+    for (const [k, v] of Object.entries(recs)) {
+      if (k === "licence") continue;
+      if (k === "updates") {
+        put.push([k, { ...upd || {}, mode: v.mode === "auto" ? "auto" : "approve" }]);
+        continue;
+      }
+      if (k === "github" || k === "email") {
+        if (await opens(v)) put.push([k, v]);
+        continue;
+      }
+      if (!k.startsWith("person:")) {
+        put.push([k, v]);
+        continue;
+      }
+      const x = { ...v, epoch: Math.max(Number(v.epoch) || 1, (was.get(v.id) || {}).epoch || 0) + 1 };
+      if (x.role === "owner" && x.status === "active") owner = x;
+      put.push([k, x]);
+    }
+    await store.putMany(put);
+    await store.delMany([...[...was.keys()].filter((id) => !recs[`person:${id}`]).map((id) => `person:${id}`), "company-skills", "address-check"]);
+    await store.drop(["browser:", "refresh:", "spent:", "code:", "login:", "signin:", "invite:", "draft:", "suggestion:", "ghstate:", "notice:"]);
+    return owner;
+  }
+  async function restorePart(b, recs, p) {
+    let r = await store.get("restore");
+    const fresh = !r || r.id !== b.id || now() - r.at > PART.lasts;
+    if (fresh) r = { id: b.id, parts: b.parts, got: [], at: now() };
+    if (r.parts !== b.parts) return back(p, { text: NOT_A_DOWNLOAD });
+    if (r.got.includes(b.part)) return back(p, { ok: true, text: `Part ${b.part} is in already.` });
+    const held2 = r;
+    await keeper.restore(b.brains, { fresh, clear: async () => {
+      await store.put("restore", held2);
+      await store.drop(["kept", "move", "backupplan:"]);
+    } });
+    let who = p;
+    let headers = {};
+    if (recs) {
+      who = await restoreRecords(recs);
+      headers = { "set-cookie": setCookie(await people.newBrowser(who)) };
+    }
+    r = { ...r, got: [...r.got, b.part], at: now() };
+    if (r.got.length < r.parts) {
+      await store.put("restore", r);
+      return back(who, null, null, headers);
+    }
+    await store.del("restore");
+    await people.audit(who.id, "workspace restored", null);
+    return back(who, { ok: true, text: "The workspace is restored. Everyone signs in again." }, null, headers);
+  }
+  async function restore(req, p) {
+    const no = (text2) => back(p, { text: text2 });
+    let f;
+    try {
+      f = await req.formData();
+    } catch {
+      return no(NOT_A_DOWNLOAD);
+    }
+    if (f.get("do") === "stop") {
+      await store.del("restore");
+      await people.audit(p.id, "workspace restore stopped", null);
+      return back(p, { ok: true, text: "Restoring is stopped. The workspace holds the parts that came in." });
+    }
+    if (f.get("sure") !== "yes") return no('Tick "Replace what this workspace holds now" first.');
+    const sent = f.get("backup");
     let b;
     try {
-      b = JSON.parse(text2);
+      b = JSON.parse(typeof sent === "string" ? sent : await sent.text());
     } catch {
-      return { problem: "That is not a workspace download." };
+      return no(NOT_A_DOWNLOAD);
     }
-    if (!b || b.kind !== "second-brain-connector-backup" || b.v !== 1 || !b.records || typeof b.records !== "object") return { problem: "That is not a workspace download." };
-    const keys2 = Object.keys(b.records);
-    if (!keys2.every((k) => BACKED_UP.some((x) => k === x || x.endsWith(":") && k.startsWith(x)))) return { problem: "That download holds something a workspace does not." };
-    const owner = Object.values(b.records).find((v) => v && v.role === "owner");
-    if (!owner || owner.email !== p.email) return { problem: "That download is from another owner's workspace." };
-    for (const k of keys2) await store.put(k, b.records[k]);
-    for (const x of await people.people()) await people.signOutAll(x.id, p.id);
-    await people.audit(p.id, "workspace restored", null);
-    return { ok: true };
+    if (!plainObject(b) || b.kind !== BACKUP) return no(NOT_A_DOWNLOAD);
+    if (b.v === 1 && plainObject(b.records)) b = { ...b, v: 2, id: `first-${randomToken(8)}`, part: 1, parts: 1, brains: {}, owner: (Object.values(b.records).find((v) => v && v.role === "owner") || {}).email };
+    const whole = (n, most) => Number.isInteger(n) && n >= 1 && n <= most;
+    if (b.v !== 2 || !/^[A-Za-z0-9_-]{8,40}$/.test(String(b.id)) || !whole(b.parts, PART.most) || !whole(b.part, b.parts) || !plainObject(b.brains) || b.part === 1 && !plainObject(b.records)) return no(NOT_A_DOWNLOAD);
+    if (b.owner !== p.email) return no(OTHER_OWNER);
+    for (const [name, files] of Object.entries(b.brains)) {
+      if (!repoName(name) || !plainObject(files)) return no(NOT_A_DOWNLOAD);
+      for (const [path, text2] of Object.entries(files)) if (!filePath(path) || typeof text2 !== "string") return no(NOT_A_DOWNLOAD);
+    }
+    let recs = null;
+    if (b.part === 1) {
+      const c = await checkedRecords(b.records, p);
+      if (c.problem) return no(c.problem);
+      recs = c.recs;
+    }
+    if ((await where()).mode === "moving") return no("Your Brains are moving to GitHub. Restore once the move is done.");
+    let out;
+    try {
+      out = await oneAtATime("restorelock", 12e4, () => restorePart(b, recs, p));
+    } catch (e) {
+      if (!(e instanceof GitHubError)) throw e;
+      return no(trouble(e));
+    }
+    return out || no("Another part is going in. Try again in a minute.");
+  }
+  async function newCompanyBrain(p) {
+    const w = await where();
+    if (!w.client || w.mode !== "github") return back(p, { text: w.why || "Nothing was changed." });
+    try {
+      if (await w.client.exists(w.settings.companyRepo)) return back(p, { ok: true, text: "The company Brain is in your GitHub organisation." });
+      await brains({ gh: w.client, settings: w.settings }).ensureCompany(content.COMPANY_START || []);
+    } catch (e) {
+      if (!(e instanceof GitHubError)) throw e;
+      log({ event: "github", status: e.status });
+      return back(p, { text: trouble(e) });
+    }
+    const { prepared: _, ...rest } = await settingsOf();
+    await store.put("settings", rest);
+    await store.del("company-skills");
+    await people.audit(p.id, "started a new company Brain", null);
+    return back(p, { ok: true, text: "A new company Brain is started. Your company setup and skills are added to it again from this page." });
   }
   async function saveCompanySetup(f, p) {
-    const app = await appOf();
-    const repo = (await settingsOf()).companyRepo;
-    if (!app || !app.installationId || !repo) return { problem: "Connect GitHub first." };
-    const client = gh.as(app);
+    const { client, settings, why } = await where();
+    const repo = settings.companyRepo;
+    if (!client || !repo) return { problem: why || "Add the company licence first." };
     try {
       if (f.get("do") === "remove") {
         const gone = await changeCompanyBrain(client, repo, async () => await client.read(repo, COMPANY_SETUP_FILE) ? { files: [{ path: COMPANY_SETUP_FILE, text: null }], message: "Remove the company setup" } : null);
@@ -4807,13 +6044,13 @@ ${base}/admin` });
     } catch (e) {
       if (e instanceof GitHubError) {
         log({ event: "github", status: e.status });
-        return { problem: "GitHub did not answer as expected. Try again in a minute." };
+        return { problem: trouble(e) };
       }
       throw e;
     }
   }
-  async function changeCompanyBrain(client, repo, make) {
-    for (let tries = 0; tries < 3; tries++) {
+  async function changeCompanyBrain(client, repo, make, { most = 3 } = {}) {
+    for (let tries = 0; tries < most; tries++) {
       const base2 = (await client.head(repo)).commit;
       const change = await make();
       if (!change || change.problem) return change;
@@ -4827,17 +6064,15 @@ ${base}/admin` });
     return { problem: "The company Brain kept changing while this was saved. Try again in a minute." };
   }
   async function brandCompany(p, given) {
-    const app = await appOf();
-    const settings = await settingsOf();
+    const { client, settings, why } = await where();
     const repo = settings.companyRepo;
-    if (!app || !app.installationId || !repo) return { problem: "Connect GitHub first." };
+    if (!client || !repo) return { problem: why || "Add the company licence first." };
     if (!given || typeof given !== "object" || Array.isArray(given)) return { problem: 'Send {"company": {...}}.' };
-    const client = gh.as(app);
     try {
       let setup = null;
       const saved = await changeCompanyBrain(client, repo, async () => {
-        const held = await client.read(repo, COMPANY_SETUP_FILE);
-        const was = held ? readCompanySetup(held.text) : null;
+        const held2 = await client.read(repo, COMPANY_SETUP_FILE);
+        const was = held2 ? readCompanySetup(held2.text) : null;
         const company = { ...was ? was.company : {} };
         for (const k of ["name", "shortName", "brainName", "colour", "logoData", "workFocus", "apps", "neverInAi", "recipes"]) if (given[k] !== void 0 && given[k] !== null) company[k] = given[k];
         if (!company.name) company.name = settings.company || "";
@@ -4849,7 +6084,7 @@ ${base}/admin` });
         setup = readCompanySetup(v);
         const text2 = `${JSON.stringify(setup, null, 2)}
 `;
-        return held && held.text === text2 ? null : { files: [{ path: COMPANY_SETUP_FILE, text: text2 }], message: "Save the company setup" };
+        return held2 && held2.text === text2 ? null : { files: [{ path: COMPANY_SETUP_FILE, text: text2 }], message: "Save the company setup" };
       });
       if (saved && saved.problem) return saved;
       await people.audit(p.id, "company setup saved", null);
@@ -4857,7 +6092,7 @@ ${base}/admin` });
     } catch (e) {
       if (e instanceof GitHubError) {
         log({ event: "github", status: e.status });
-        return { problem: "GitHub did not answer as expected. Try again in a minute." };
+        return { problem: trouble(e) };
       }
       throw e;
     }
@@ -4905,17 +6140,18 @@ ${base}/admin` });
     },
     readWith: "with this connector's brain_list and brain_read"
   });
-  const BRAIN_TOOLS = [
+  const brainTools = (mode) => [
     { name: "brain_list", title: "List the Brain", description: "Lists the files of the person's Brain (which: mine) or of the company Brain (which: company): path and size, never content. folder narrows it, such as knowledge/.", inputSchema: { type: "object", properties: { which: { type: "string", enum: ["mine", "company"] }, folder: { type: "string", maxLength: 120 } } }, annotations: { readOnlyHint: true } },
     { name: "brain_read", title: "Read from the Brain", description: "Reads one file of the person's Brain or of the company Brain, as it is now.", inputSchema: { type: "object", properties: { path: { type: "string", maxLength: 200 }, which: { type: "string", enum: ["mine", "company"] } }, required: ["path"] }, annotations: { readOnlyHint: true } },
-    { name: "brain_save", title: "Save to the Brain", description: "Saves files in the person's own Brain as one change, after their yes, following the Brain rules. text: the whole new text of the file. base: the commit brain_list gave, so a save made since is never overwritten. Read each file back after. To delete a file, use brain_delete.", inputSchema: { type: "object", properties: { files: { type: "array", maxItems: 50, items: { type: "object", properties: { path: { type: "string", maxLength: 200 }, text: { type: "string" } }, required: ["path", "text"] } }, message: { type: "string", maxLength: 200 }, base: { type: "string", maxLength: 64 } }, required: ["files", "message"] }, annotations: { readOnlyHint: false, destructiveHint: false } },
+    { name: "brain_save", title: "Save to the Brain", description: "Saves files in the person's own Brain as one change, after their yes, following the Brain rules. text: the whole new text of the file. For a file that is already in the Brain, read it with brain_read first, make the change in that text, and pass the sha brain_read gave: a file that changed since, or that you did not read, is not written over, and the answer names it. A new file needs no sha. Read each file back after. To delete a file, use brain_delete.", inputSchema: { type: "object", properties: { files: { type: "array", maxItems: 50, items: { type: "object", properties: { path: { type: "string", maxLength: 200 }, text: { type: "string" }, sha: { type: "string", maxLength: 64, description: "The sha brain_read gave for this file, when the file is already in the Brain." } }, required: ["path", "text"] } }, message: { type: "string", maxLength: 200 }, base: { type: "string", maxLength: 64, description: "The commit brain_list gave. While the Brain is still on it, no file needs a sha." } }, required: ["files", "message"] }, annotations: { readOnlyHint: false, destructiveHint: false } },
     // Deleting is its own tool, labelled as it is (#4795): each app sorts and permits a connector's tools by these labels.
-    { name: "brain_delete", title: "Delete from the Brain", description: "Deletes files from the person's own Brain as one change, only when they asked for exactly that and said yes. Earlier versions stay in the Brain's history. base: the commit brain_list gave.", inputSchema: { type: "object", properties: { paths: { type: "array", maxItems: 50, items: { type: "string", maxLength: 200 } }, message: { type: "string", maxLength: 200 }, base: { type: "string", maxLength: 64 } }, required: ["paths", "message"] }, annotations: { readOnlyHint: false, destructiveHint: true } },
+    { name: "brain_delete", title: "Delete from the Brain", description: `Deletes files from the person's own Brain as one change, only when they asked for exactly that and said yes. ${mode === "github" ? "Earlier versions stay in the Brain's history." : "A deleted file is gone: this Brain keeps no earlier versions."} base: the commit brain_list gave.`, inputSchema: { type: "object", properties: { paths: { type: "array", maxItems: 50, items: { type: "string", maxLength: 200 } }, message: { type: "string", maxLength: 200 }, base: { type: "string", maxLength: 64 } }, required: ["paths", "message"] }, annotations: { readOnlyHint: false, destructiveHint: true } },
     { name: "brain_suggest", title: "Suggest a change to the company Brain", description: "Sends a change to the company Brain for the owner or an admin to approve, when the person asks. Never personal notes.", inputSchema: { type: "object", properties: { files: { type: "array", maxItems: 20, items: { type: "object", properties: { path: { type: "string", maxLength: 200 }, text: { type: ["string", "null"] } }, required: ["path", "text"] } }, title: { type: "string", maxLength: 120 }, why: { type: "string", maxLength: 1e3 } }, required: ["files", "title"] }, annotations: { readOnlyHint: false, destructiveHint: false } }
   ];
+  const BRAIN_CALLS = ["brain_list", "brain_read", "brain_save", "brain_delete", "brain_suggest"];
   const SAVING_TOOLS = [
     { name: "check_saving", title: "Check that saving works", description: "The first-save check of the person's Second Brain: saves one small file to their own Brain (.second-brain/records/connected.json) and reads it back, which proves that this app can save there. It is what the person asks for when they ask you to check, test or set up their Second Brain, or whether it can save. Tell the person its answer.", inputSchema: { type: "object", properties: {} }, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true } },
-    { name: "save_link", title: "Make a save link", description: "For when this app does not let you call check_saving, brain_save or brain_suggest. It changes nothing in a Brain: the text waits, sealed, on this connector for 30 minutes, and the link opens a page where the person, signed in, reads it and presses Save. files: each file's path and its whole new text, as brain_save takes them. suggest: true sends them to the company Brain as a suggestion, with its title and why. With no files, it only records that this app saves through the link. Give the person the link exactly as returned, and read each file back with brain_read once they say they pressed Save.", inputSchema: { type: "object", properties: { files: { type: "array", maxItems: SAVE_LINK.files, items: { type: "object", properties: { path: { type: "string", maxLength: 200 }, text: { type: "string" } }, required: ["path", "text"] } }, message: { type: "string", maxLength: 200 }, suggest: { type: "boolean" }, title: { type: "string", maxLength: 120 }, why: { type: "string", maxLength: 1e3 } } }, annotations: { readOnlyHint: true } }
+    { name: "save_link", title: "Make a save link", description: "For when this app does not let you call check_saving, brain_save or brain_suggest. It changes nothing in a Brain: the text waits, sealed, on this connector for 30 minutes, and the link opens a page where the person, signed in, reads it and presses Save. files: each file's path and its whole new text, as brain_save takes them, with the sha brain_read gave for a file that is already in the Brain. suggest: true sends them to the company Brain as a suggestion, with its title and why. With no files, it only records that this app saves through the link. Give the person the link exactly as returned, and read each file back with brain_read once they say they pressed Save.", inputSchema: { type: "object", properties: { files: { type: "array", maxItems: SAVE_LINK.files, items: { type: "object", properties: { path: { type: "string", maxLength: 200 }, text: { type: "string" }, sha: { type: "string", maxLength: 64, description: "The sha brain_read gave for this file, when the file is already in the Brain." } }, required: ["path", "text"] } }, message: { type: "string", maxLength: 200 }, suggest: { type: "boolean" }, title: { type: "string", maxLength: 120 }, why: { type: "string", maxLength: 1e3 } } }, annotations: { readOnlyHint: true } }
   ];
   const modeOf = (p, app) => ((p.saving || {})[app] || {}).mode || null;
   const COMPANY_SKILL_TOOL = { name: "company_skill", title: "Read a company skill", description: "Reads one of the company's own skills, listed under company_skills in setup_status, with the Brain rules. Follow the rules and the skill.", inputSchema: { type: "object", properties: { name: { type: "string", maxLength: 64 } }, required: ["name"] }, annotations: { readOnlyHint: true } };
@@ -4941,7 +6177,7 @@ ${base}/admin` });
     try {
       live = await companySkills(p);
     } catch (e) {
-      if (e instanceof GitHubError) return { problem: "GitHub did not answer as expected. Try again in a minute." };
+      if (e instanceof GitHubError) return { problem: trouble(e) };
       throw e;
     }
     if (typeof name !== "string" || !live.some((x) => x.name === name)) return { problem: "No company skill of that name is live. setup_status lists them under company_skills." };
@@ -4978,7 +6214,7 @@ ${f.text}` };
       if (!path) return { problem: `${String(f && f.path).slice(0, 80)} is not a place in a Brain.` };
       if (typeof f.text !== "string") return { problem: `Give ${path} its text.` };
       size2 += new TextEncoder().encode(f.text).length;
-      out.push({ path, text: f.text });
+      out.push({ path, text: f.text, ...typeof f.sha === "string" && f.sha.length <= 64 ? { sha: f.sha } : {} });
     }
     if (size2 > MOST_FILE) return { problem: "That is too much text for one save link. Send fewer files." };
     return { files: out };
@@ -4996,8 +6232,8 @@ ${f.text}` };
 `;
     const r = await b.save(p, [{ path: CHECK_FILE, text: text2 }], `Check that saving works from ${app === "other" ? "this app" : APP_NAMES[app]}`);
     if (!r.saved) return r;
-    const back = await b.read(p, CHECK_FILE);
-    if (back.text !== text2) return { problem: "The save did not read back. Try again in a minute." };
+    const back2 = await b.read(p, CHECK_FILE);
+    if (back2.text !== text2) return { problem: "The save did not read back. Try again in a minute." };
     const was = modeOf(p, app);
     await setSaving(p.id, app, { mode: "direct", at: stamp() });
     await people.audit(p.id, `checked saving from ${APP_NAMES[app]}: saved and read back`, null);
@@ -5018,6 +6254,16 @@ ${f.text}` };
     const suggest = a.suggest === true;
     const wrong = suggest && companySkillProblem(t.files);
     if (wrong) return { problem: wrong };
+    if (!suggest) {
+      try {
+        const b = await brainsOf();
+        const not = b && await b.unread(p, t.files);
+        if (not) return not;
+      } catch (e) {
+        if (!(e instanceof GitHubError)) throw e;
+        return { problem: trouble(e) };
+      }
+    }
     const draft = { kind: suggest ? "suggest" : "save", files: t.files, message: String(a.message || "").slice(0, 200), title: String(a.title || "").slice(0, 100), why: String(a.why || "").slice(0, 1e3) };
     const waiting = (await store.list(`draft:${p.id}:`)).sort((x, y) => x.value.exp - y.value.exp);
     for (const [i, w] of waiting.entries()) if (w.value.exp <= now() || i < waiting.length - (SAVE_LINK.each - 1)) await store.del(w.key);
@@ -5029,17 +6275,17 @@ ${f.text}` };
     if (files.some((f) => f.path === COMPANY_SETUP_FILE)) return { problem: "The company setup is changed only by the owner, on the company's own page." };
     const wrong = companySkillProblem(files);
     if (wrong) return { problem: wrong };
-    const app = await appOf();
-    const settings = await settingsOf();
-    const r = await gh.as(app).suggest(settings.companyRepo, files, { title: `${String(title || "A suggestion").slice(0, 100)} (from ${p.name})`, body: String(why || "").slice(0, 1e3), branch: `suggest/${p.id}-${randomToken(4).toLowerCase().replace(/[^a-z0-9]/g, "")}` });
+    const { client, settings, why: held2 } = await where();
+    if (!client) return { problem: held2 };
+    const r = await client.suggest(settings.companyRepo, files, { title: `${String(title || "A suggestion").slice(0, 100)} (from ${p.name})`, body: String(why || "").slice(0, 1e3), branch: `suggest/${p.id}-${randomToken(4).toLowerCase().replace(/[^a-z0-9]/g, "")}` });
     const skills = files.map((f) => [f, f.path.match(/^skills\/([^/]+)\/SKILL\.md$/)]).filter(([, m]) => m).map(([f, m]) => ({ name: m[1], description: f.text === null ? null : skillDescription(f.text) }));
-    if (skills.length) await store.put(`suggestion:${r.number}`, { skills });
+    if (skills.length) await store.put(noteOf(r.here ? "here" : "github", r.number), { skills });
     await people.audit(p.id, "suggested a change to the company Brain", String(r.number));
     return { suggested: true, number: r.number, message: "Sent to the owner and admins to approve." };
   }
-  async function brainCall(p, name, a, { chat: chat2 = null } = {}) {
-    const b = await brainsOf();
-    if (!b) return { problem: "The company has not connected GitHub yet. Ask your owner." };
+  async function brainCall(p, name, a, { chat: chat2 = null, again = false } = {}) {
+    const { b, why, mode } = await reach();
+    if (!b) return { problem: why, status: 503 };
     const which = a.which === "company" ? "company" : "mine";
     try {
       if (name === "brain_list") {
@@ -5047,8 +6293,8 @@ ${f.text}` };
         const folder = typeof a.folder === "string" && a.folder ? a.folder.replace(/^\/+/, "") : "";
         let files = folder ? r.files.filter((f) => f.path.startsWith(folder)) : r.files;
         if (which === "company" && files.some((f) => f.path === COMPANY_SETUP_FILE)) {
-          const held = await b.read(p, COMPANY_SETUP_FILE, "company");
-          const view = held.problem ? null : await setupFileFor(p, held.text);
+          const held2 = await b.read(p, COMPANY_SETUP_FILE, "company");
+          const view = held2.problem ? null : await setupFileFor(p, held2.text);
           files = files.flatMap((f) => f.path !== COMPANY_SETUP_FILE ? [f] : view ? [{ path: f.path, size: view.size, sha: view.sha }] : []);
         }
         return { ...r, files };
@@ -5062,7 +6308,7 @@ ${f.text}` };
       if (name === "brain_save") {
         const changes = Array.isArray(a.files) ? a.files : a.changes;
         if (chat2 && Array.isArray(changes) && changes.some((c) => c && c.text === null)) return { problem: "brain_save saves text. To delete a file, use brain_delete." };
-        const r = await b.save(p, changes, a.message, typeof a.base === "string" ? a.base : void 0);
+        const r = await b.save(p, changes, a.message, typeof a.base === "string" ? a.base : void 0, { read: !!chat2 });
         if (r.saved) await people.audit(p.id, `saved ${r.saved.length} file${r.saved.length === 1 ? "" : "s"}`, null);
         if (r.saved && chat2 && modeOf(p, chat2) !== "direct") await setSaving(p.id, chat2, { mode: "direct", at: stamp() });
         return r;
@@ -5070,16 +6316,18 @@ ${f.text}` };
       if (name === "brain_delete") {
         const paths = Array.isArray(a.paths) ? a.paths : [];
         if (!paths.length) return { problem: "Name at least one file to delete." };
+        const there = new Set((await b.list(p)).files.map((f) => f.path));
         for (const path of paths.slice(0, 50)) {
-          const f = await b.read(p, path);
-          if (f.problem) return { problem: `${String(path).slice(0, 80)}: ${f.problem}`, missing: f.missing };
+          const at = brainPath(path);
+          if (!at) return { problem: `${String(path).slice(0, 80)}: That is not a place in a Brain.` };
+          if (!there.has(at)) return { problem: `${String(path).slice(0, 80)}: No such file.`, missing: true };
         }
         const r = await b.save(p, paths.map((path) => ({ path, text: null })), a.message || "Delete from Second Brain", typeof a.base === "string" ? a.base : void 0);
         if (!r.saved) return r;
         await people.audit(p.id, `deleted ${r.saved.length} file${r.saved.length === 1 ? "" : "s"}`, null);
         return { deleted: r.saved, commit: r.commit };
       }
-      if (name === "check_saving") return checkSaving(p, chat2, b);
+      if (name === "check_saving") return await checkSaving(p, chat2, b);
       if (name === "brain_suggest") {
         const files = Array.isArray(a.files) ? a.files : [];
         const out = [];
@@ -5089,14 +6337,15 @@ ${f.text}` };
           out.push({ path, text: f.text });
         }
         if (!out.length) return { problem: "Name at least one file." };
-        return suggestChange(p, out, a.title, a.why);
+        return await suggestChange(p, out, a.title, a.why);
       }
     } catch (e) {
-      if (e instanceof GitHubError) {
-        log({ event: "github", status: e.status });
-        return { problem: e.status === 404 ? "That Brain is not there yet. Ask your owner." : "GitHub did not answer as expected. Try again in a minute.", status: e.status };
-      }
-      throw e;
+      if (!(e instanceof GitHubError)) throw e;
+      if (e.status === 404 && !again && await ensureBrain(p).catch(() => false)) return brainCall(p, name, a, { chat: chat2, again: true });
+      log({ event: "github", status: e.status });
+      const about = e.gone || (name === "brain_suggest" || which === "company" ? COMPANY_REPO : p.repo);
+      const gone = mode === "here" ? null : about === COMPANY_REPO ? COMPANY_GONE : p.repoMade ? BRAIN_GONE : null;
+      return { problem: e.status === 404 ? gone || "That Brain is not there yet. Ask your owner." : trouble(e), status: e.status };
     }
     return { problem: "Unknown call." };
   }
@@ -5116,38 +6365,44 @@ ${f.text}` };
     const ok = (result) => json(200, { jsonrpc: "2.0", id: m.id, result });
     const lic = l.licence;
     const plan = lic.plan === "full" ? "accelerator" : "starter";
-    const cloud = p.flavor === "cloud-first";
-    const who = { u: p.id, planName: lic.plan === "full" ? "Full" : "Base", features: lic.plan === "full" ? [...FULL, ...lic.features] : lic.features };
+    const cloud = p.flavor !== "local-first";
+    const who = { u: p.id, planName: lic.plan === "full" ? "Full" : "Base", features: lic.plan === "full" ? [...FULL, ...lic.features] : lic.features, filesAt: `${base}/brain` };
     const c = chatFor();
     if (m.method === "initialize") return ok({ protocolVersion: typeof m.params.protocolVersion === "string" ? m.params.protocolVersion : "2025-06-18", capabilities: { tools: {}, prompts: {}, resources: {} }, serverInfo: { name: "second-brain", version }, instructions: `This is ${lic.company.name}'s Second Brain. Call setup_status first: it says what the person has and how saving works in this app, and you do what its saving.next says. A person who asks you to check their Second Brain is asking for check_saving too. Read their Brain only with brain_list and brain_read, save it with brain_save, or with save_link when setup_status says so, and delete from it only with brain_delete. Read a skill with get_skill before following it, with the Brain rules it returns, one of the company's own skills (company_skills in setup_status) with company_skill, and one of the person's own (own_skills in setup_status) with brain_read at .claude/skills/<name>/SKILL.md. When setup_status has company_setup, never put what its never_in_ai lists into an answer or a tool, and start the person's setup from prepared_for_you, or from prepared_for_everyone when that is empty, instead of asking again. ${cloud ? "When the person asks for their dashboard, call open_dashboard. When the dashboard asks to read the Brain, read it with brain_list and brain_read, and pass it to show_brain with its request id." : ""}` });
     if (m.method === "ping") return ok({});
-    if (m.method === "tools/list") return ok({ tools: [{ name: "setup_status", description: "Who is signed in, their company, which skills they can use, and the company's own setup when it has one: what never goes into an AI and what was prepared for this person.", inputSchema: { type: "object", properties: {} }, annotations: { readOnlyHint: true } }, ...BRAIN_TOOLS, ...SAVING_TOOLS, COMPANY_SKILL_TOOL, ...c.chatTools(plan, true).filter((t) => cloud || !["open_dashboard", "show_counts", "show_task", "show_brain"].includes(t.name))] });
+    if (m.method === "tools/list") return ok({ tools: [{ name: "setup_status", description: "Who is signed in, their company, which skills they can use, and the company's own setup when it has one: what never goes into an AI and what was prepared for this person.", inputSchema: { type: "object", properties: {} }, annotations: { readOnlyHint: true } }, ...brainTools((await where()).mode), ...SAVING_TOOLS, COMPANY_SKILL_TOOL, ...c.chatTools(plan, true).filter((t) => cloud || !["open_dashboard", "show_counts", "show_task", "show_brain"].includes(t.name))] });
     if (m.method === "tools/call") {
       const a = m.params.arguments && typeof m.params.arguments === "object" ? m.params.arguments : {};
       const text2 = (t, e) => ok({ isError: !!e, content: [{ type: "text", text: typeof t === "string" ? t : JSON.stringify(t) }] });
       const app = await appKeyOf(s.client);
       if (m.params.name === "setup_status") {
-        const cs = await companySetupFor(p);
-        let own = [];
-        let mine = [];
-        try {
-          own = await companySkills(p);
-          mine = await ownSkills(p);
-        } catch (e) {
-          if (!(e instanceof GitHubError)) throw e;
-        }
-        return text2({ company: lic.company.name, name: p.name, role: p.role, works: p.flavor, plan: who.planName, skills: c.allowedSkills(plan), company_skills: own.map((x) => ({ name: x.name, use: x.use })), own_skills: mine, saving: await savingFor(p, app), ...cs ? { company_setup: cs } : {} });
+        const notes = /* @__PURE__ */ new Set();
+        let made2 = null;
+        const listed = async (fn, about, again = false) => {
+          try {
+            return await fn(p);
+          } catch (e) {
+            if (!(e instanceof GitHubError)) throw e;
+            if (e.status === 404 && !again && await (made2 ||= ensureBrain(p).catch(() => false))) return listed(fn, about, true);
+            const gone = e.gone || e.status === 404 && about || null;
+            const said2 = e.kept ? null : gone === COMPANY_REPO ? COMPANY_GONE : gone && p.repoMade ? BRAIN_GONE : e.lost ? NOT_REACHED : null;
+            if (said2) notes.add(saidTo(p, { problem: said2 }).problem);
+            return [];
+          }
+        };
+        const [cs, own, mine] = await Promise.all([companySetupFor(p), listed(companySkills, COMPANY_REPO), listed(ownSkills, p.repo)]);
+        return text2({ ...notes.size ? { tell_the_person: [...notes] } : {}, company: lic.company.name, name: p.name, role: p.role, works: p.flavor, plan: who.planName, skills: c.allowedSkills(plan), company_skills: own.map((x) => ({ name: x.name, use: x.use })), own_skills: mine, saving: await savingFor(p, app), ...cs ? { company_setup: cs } : {} });
       }
       if (m.params.name === "company_skill") {
-        const r = await companySkill(p, a.name);
+        const r = saidTo(p, await companySkill(p, a.name));
         return r.problem ? text2(r.problem, true) : text2(r.text);
       }
       if (m.params.name === "save_link") {
-        const r = await saveLink(p, app, a);
+        const r = saidTo(p, await saveLink(p, app, a));
         return text2(r, !!r.problem);
       }
-      if (m.params.name === "check_saving" || BRAIN_TOOLS.some((t) => t.name === m.params.name)) {
-        const r = await brainCall(p, m.params.name, a, { chat: app });
+      if (m.params.name === "check_saving" || BRAIN_CALLS.includes(m.params.name)) {
+        const r = saidTo(p, await brainCall(p, m.params.name, a, { chat: app }));
         return text2(r, !!r.problem);
       }
     }
@@ -5176,8 +6431,8 @@ ${f.text}` };
     const call = { "/api/brain/files": "brain_list", "/api/brain/file": "brain_read", "/api/brain/save": "brain_save", "/api/brain/suggest": "brain_suggest" }[path];
     if (!call) return json(404, { error: "not_found" });
     const a = req.method === "POST" ? await body(req) || {} : { which: q.get("which"), path: q.get("path"), folder: q.get("folder") };
-    const r = await brainCall(p, call, a);
-    return json(r.problem ? r.conflict ? 409 : r.missing ? 404 : r.status >= 500 || r.status === 429 ? 503 : 400 : 200, r);
+    const r = saidTo(p, await brainCall(p, call, a));
+    return json(r.problem ? r.conflict ? 409 : r.missing ? 404 : r.status >= 500 || r.status === 429 || r.status === 403 ? 503 : 400 : 200, r);
   }
   const unix = (t) => String(t).replace(/\r\n?/g, "\n");
   async function savePage(req, id) {
@@ -5188,12 +6443,12 @@ ${f.text}` };
     if (!l || l.withdrawn) return html(403, await page("Not active", "<h1>Your company's Second Brain is not active</h1><p>Ask your owner.</p>", narrow));
     const ended = async () => html(404, await page("Save link", "<h1>This save link has ended</h1><p>A save link works once, for 30 minutes, for the person it was made for. Ask your AI for a new one.</p>", narrow));
     const key = `draft:${p.id}:${await sha256(id)}`;
-    const held = await store.get(key);
-    if (!held || held.exp <= now()) return ended();
-    const draft = JSON.parse(await unseal(secret, held.sealed));
+    const held2 = await store.get(key);
+    if (!held2 || held2.exp <= now()) return ended();
+    const draft = JSON.parse(await unseal(secret, held2.sealed));
     const suggest = draft.kind === "suggest";
-    const b = await brainsOf();
-    if (!b) return html(503, await page("Not ready", "<h1>Your company has not connected GitHub yet</h1><p>Ask your owner.</p>", narrow));
+    const { b, why } = await reach();
+    if (!b) return html(503, await page("Not ready", `<h1>Not now</h1><p>${esc(why)}</p>`, narrow));
     const show = async (msg, files2 = draft.files) => {
       const fields = [];
       for (const [i, f2] of files2.entries()) {
@@ -5218,10 +6473,10 @@ ${esc(f2.text)}</textarea>`);
     if (f.get("do") === "discard") return html(200, await page("Not saved", `<h1>${suggest ? "Not sent" : "Not saved"}</h1>`, narrow));
     const files = draft.files.map((x, i) => {
       const sent = f.get(`text${i}`);
-      return { path: x.path, text: sent === null || unix(sent) === unix(x.text) ? x.text : unix(sent) };
+      return { path: x.path, ...x.sha ? { sha: x.sha } : {}, text: sent === null || unix(sent) === unix(x.text) ? x.text : unix(sent) };
     });
     const keep = async (text2) => {
-      await store.put(key, { ...held, sealed: await seal(secret, JSON.stringify({ ...draft, files })) });
+      await store.put(key, { ...held2, sealed: await seal(secret, JSON.stringify({ ...draft, files })) });
       return show({ text: text2 }, files);
     };
     const t = textFiles(files, SAVE_LINK.files);
@@ -5231,14 +6486,15 @@ ${esc(f2.text)}</textarea>`);
         const r = await suggestChange(p, files, draft.title, draft.why);
         if (r.problem) return keep(r.problem);
       } else {
-        const r = await b.save(p, files, draft.message || "Save through the save link");
+        const r = await b.save(p, files, draft.message || "Save through the save link", void 0, { read: true });
+        if (r.changed) return keep(`Not saved: ${r.changed.join(", ")} changed in your Brain after your AI wrote this. Ask your AI to read ${r.changed.length === 1 ? "it" : "them"} again and make a new link.`);
         if (!r.saved) return keep(r.problem);
         await people.audit(p.id, `saved ${r.saved.length} file${r.saved.length === 1 ? "" : "s"} through the save link`, null);
       }
     } catch (e) {
       if (!(e instanceof GitHubError)) throw e;
       log({ event: "github", status: e.status });
-      return keep("GitHub did not answer as expected. Try again in a minute.");
+      return keep(trouble(e));
     }
     return html(200, await page("Saved", `<h1>${suggest ? "Sent to your owner and admins to approve" : "Saved to your Brain"}</h1><ul>${files.map((x) => `<li><code>${esc(x.path)}</code></li>`).join("")}</ul><p>Go back to your chat.</p>`, narrow));
   }
@@ -5273,7 +6529,6 @@ ${esc(f2.text)}</textarea>`);
       if (!sameSite(req)) return html(403, await page("Not allowed", "<h1>Not allowed</h1>"));
       return redirect(await issueCode(p2, a.fields));
     }
-    if (!email && (path.startsWith("/admin") || path.startsWith("/signin"))) return needsEmail();
     if (path === "/signin" && method === "GET") return signInPage(nextOf(url.searchParams.get("next")));
     if (path === "/signin" && method === "POST") return emailSignIn(req);
     if (path === "/signin/code" && method === "POST") return emailCode(req);
@@ -5290,48 +6545,63 @@ ${esc(f2.text)}</textarea>`);
       if (!(await people.people()).some((x) => x.role === "owner")) return redirect("/admin");
       return p ? welcome(p) : signInPage(path === "/welcome" ? "/welcome" : "/");
     }
+    if (path === "/brain" && method === "GET") {
+      if (!p) return signInPage("/welcome");
+      const l = await licence();
+      if (!l || l.withdrawn) return html(403, await page("Not active", "<h1>Your company's Second Brain is not active</h1><p>Ask your owner.</p>", { narrow: true }));
+      return brainFilePage(p, url.searchParams.get("path"));
+    }
     if (path === "/admin" && method === "GET" && !(await people.people()).some((x) => x.role === "owner")) return claimPage();
     if (path === "/admin/claim" && method === "POST") return claim(req);
     if (path === "/admin/recover" && method === "POST") return recover(req);
     if (path.startsWith("/admin")) {
-      if (!p) return path === "/admin" ? html(200, await page("Sign in", `<h1>Sign in to manage the workspace</h1><p><a class="button" href="/signin?next=/admin">Sign in</a></p><details class="panel"><summary>I am the owner and can't sign in</summary><form method="post" action="/admin/recover"><label for="licence">The company licence</label><textarea id="licence" name="licence" required></textarea><label for="email">Your email</label><input id="email" name="email" type="email" required><button>Sign in</button></form></details>`, { narrow: true })) : redirect("/admin");
+      if (!p) return path === "/admin" && method === "GET" ? signInPage("/admin") : redirect("/admin");
       if (!["owner", "admin"].includes(p.role)) return html(403, await page("Not allowed", '<h1>Only the owner and admins manage the workspace</h1><p><a href="/welcome">Your own way in</a></p>', { narrow: true }));
-      if (method === "GET" && path === "/admin") return adminPage(p);
-      if (method === "GET" && path === "/admin/github/back") return p.role === "owner" ? githubBack(req, p) : adminPage(p, { text: "Only the owner connects GitHub." });
-      if (method === "GET" && path === "/admin/github/installed") return p.role === "owner" ? githubInstalled(req, p) : adminPage(p, { text: "Only the owner connects GitHub." });
-      if (method === "GET" && path === "/admin/backup") {
-        if (p.role !== "owner") return adminPage(p, { text: "Only the owner downloads the workspace." });
-        await people.audit(p.id, "workspace downloaded", null);
-        return new Response(JSON.stringify(await backup(), null, 1), { status: 200, headers: { "content-type": "application/json", "content-disposition": `attachment; filename="workspace-${new Date(now()).toISOString().slice(0, 10)}.json"`, "cache-control": "no-store", ...SECURITY } });
+      const owner = p.role === "owner";
+      const only = (what) => back(p, { text: `Only the owner ${what}.` });
+      if (method === "GET") {
+        if (path === "/admin") {
+          const n = url.searchParams.get("n") ? await noticeFor(p) : {};
+          return adminPage(p, n.msg || null, n.shown || null);
+        }
+        if (path === "/admin/github/back") return owner ? githubBack(req, p) : only("connects GitHub");
+        if (path === "/admin/github/installed") return owner ? githubInstalled(req, p) : only("connects GitHub");
+        if (path === "/admin/github/move") return owner ? movePage(p, req) : only("connects GitHub");
+        if (path === "/admin/backup") return owner ? backupDownload(url, p) : only("downloads the workspace");
+        return redirect("/admin");
       }
       if (method !== "POST") return redirect("/admin");
       if (!sameSite(req)) return html(403, await page("Not allowed", "<h1>Not allowed</h1>"));
-      if (path === "/admin/github/start") return p.role === "owner" ? githubStart(req, p) : adminPage(p, { text: "Only the owner connects GitHub." });
+      if (path === "/admin/github/start") return owner ? githubStart(req, p) : only("connects GitHub");
       if (path === "/admin/people") return inviteSomeone(req, p);
-      if (path === "/admin/prepared") return p.role === "owner" ? preparedStep(req, p) : adminPage(p, { text: "Only the owner adds a prepared Brain." });
+      if (path === "/admin/prepared") return owner ? preparedStep(req, p) : only("adds a prepared Brain");
       let m2 = /^\/admin\/people\/([a-z0-9-]{1,60})\/(remove|link|signout|flavor|owner)$/.exec(path);
       if (m2) return personAction(p, m2[1], m2[2], req);
+      m2 = /^\/admin\/people\/([a-z0-9-]{1,60})\/brain$/.exec(path);
+      if (m2) return owner ? deleteBrainOf(p, m2[1], await form(req)) : only("deletes a Brain");
       m2 = /^\/admin\/suggestions\/(\d{1,7})\/(approve|decline)$/.exec(path);
-      if (m2) return suggestionAction(p, Number(m2[1]), m2[2]);
+      if (m2) return suggestionAction(p, Number(m2[1]), m2[2], (await form(req)).get("from"));
       if (path === "/admin/updates") {
-        if (p.role !== "owner") return adminPage(p, { text: "Only the owner installs updates." });
+        if (!owner) return only("installs updates");
         const f = await form(req);
         const l = await licenceOf();
         const r = await up.act(f.get("do"), { mode: f.get("mode"), licence: l && !l.withdrawn ? l.licence : null, by: p.id });
+        if (r.status) log({ event: "github", step: "update", status: r.status });
         await people.audit(p.id, `updates: ${f.get("do")}`, null);
-        return adminPage(p, r.problem ? { text: r.problem } : { ok: true, text: r.text });
+        return back(p, r.problem ? { text: r.problem } : { ok: true, text: r.text });
       }
+      if (path === "/admin/company-brain/new") return owner ? newCompanyBrain(p) : only("starts a new company Brain");
       if (path === "/admin/company-setup") {
-        if (p.role !== "owner") return adminPage(p, { text: "Only the owner changes the company setup." });
+        if (!owner) return only("changes the company setup");
         const r = await saveCompanySetup(await form(req), p);
-        return adminPage(p, r.problem ? { text: r.problem } : { ok: true, text: r.text });
+        return back(p, r.problem ? { text: r.problem } : { ok: true, text: r.text });
       }
-      if (path === "/admin/restore") {
-        if (p.role !== "owner") return adminPage(p, { text: "Only the owner restores the workspace." });
-        const r = await restore((await form(req)).get("backup"), p);
-        if (r.problem) return adminPage(p, { text: r.problem });
-        return redirect("/admin", { "set-cookie": clearCookie });
+      if (path === "/admin/email") {
+        if (!owner) return only("turns email on or off");
+        const r = await emailSetting(await form(req), p);
+        return back(p, r.problem ? { text: r.problem } : { ok: true, text: r.text });
       }
+      if (path === "/admin/restore") return owner ? restore(req, p) : only("restores the workspace");
       return redirect("/admin");
     }
     return json(404, { error: "not_found" });
@@ -5347,18 +6617,46 @@ ${esc(f2.text)}</textarea>`);
         return json(500, { error: "Internal server error" });
       }
     },
-    // For a host's daily schedule: check the licence, install an update in automatic mode, drop what has ended.
+    /**
+     * For a host's daily schedule: check the licence, install an update in automatic mode, carry on a move to GitHub
+     * that was left open, and drop what has ended. Each step on its own, so one that fails stops no other, and all of
+     * them within what the smallest host allows one run.
+     */
     async daily() {
-      const l = await licence();
-      await people.tidy();
-      const u = await up.state();
-      if (u.mode === "auto" && u.available && l && !l.withdrawn) await up.act("install", { licence: l.licence, by: null });
+      const step = async (name, fn) => {
+        try {
+          return await fn();
+        } catch (e) {
+          if (e instanceof GitHubError) log({ event: "github", step: name, status: e.status });
+          else log({ event: "error", path: `daily:${name}`, error: String(e && e.name) });
+          return null;
+        }
+      };
+      const l = await step("licence", () => licence());
+      const installing = await step("update", async () => {
+        const u = await up.state();
+        if (u.mode !== "auto" || !u.available || !l || l.withdrawn) return false;
+        if (u.refused && u.refused.tried && now() - Date.parse(u.refused.at) < 47 * 36e5) return false;
+        const r = await up.act("install", { licence: l.licence, by: null, auto: true });
+        if (r.status) log({ event: "github", step: "update", status: r.status });
+        return !r.problem || !!r.tried;
+      });
+      if (installing) return { ok: true };
+      const w = await step("where", () => where());
+      if (w && w.mode === "moving" && w.installed) await step("move", () => oneAtATime("movelock", 6e4, () => moveStep(w, null, { calls: 34 })));
+      else {
+        await step("tidy", () => people.tidy());
+        if (w && w.mode === "here" && !w.restore) await step("kept", () => keeper.tidy({ most: 3 }));
+        if (w) await step("skills", () => mapWaitingSkills(w));
+      }
       return { ok: true };
     }
   };
 }
 
 // store.mjs
+var D1 = { keys: 90, bytes: 1e6 };
+var chunks = (list, n) => Array.from({ length: Math.ceil(list.length / n) }, (_, i) => list.slice(i * n, i * n + n));
 function d1Store(db) {
   let ready = null;
   const table = () => ready ||= db.prepare("CREATE TABLE IF NOT EXISTS records (k TEXT PRIMARY KEY, v TEXT NOT NULL)").run();
@@ -5385,17 +6683,53 @@ function d1Store(db) {
       await table();
       const { results } = await db.prepare("SELECT k, v FROM records WHERE k >= ? AND k < ? ORDER BY k").bind(prefix, `${prefix}￿`).all();
       return (results || []).map((r) => ({ key: r.k, value: JSON.parse(r.v) }));
-    }
-  };
-}
-
-// email.mjs
-function resendEmail({ key, from, fetchImpl = (...a) => fetch(...a) }) {
-  if (!key || !from) return null;
-  return {
-    async send({ to, subject, text: text2 }) {
-      const r = await fetchImpl("https://api.resend.com/emails", { method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, body: JSON.stringify({ from, to: [to], subject, text: text2 }), signal: AbortSignal.timeout(1e4) });
-      if (!r.ok) throw new Error(`Resend answered ${r.status}`);
+    },
+    async swap(key, was, next) {
+      await table();
+      const row = was === null ? await db.prepare("INSERT INTO records (k, v) VALUES (?, ?) ON CONFLICT(k) DO NOTHING RETURNING k").bind(key, JSON.stringify(next)).first() : await db.prepare("UPDATE records SET v = ? WHERE k = ? AND v = ? RETURNING k").bind(JSON.stringify(next), key, JSON.stringify(was)).first();
+      return !!row;
+    },
+    // Many records in one call to the database (a batch), cut so that no call carries more than about a megabyte.
+    async putMany(entries) {
+      await table();
+      const put = db.prepare("INSERT INTO records (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v");
+      let part = [], size2 = 0;
+      const send = async () => {
+        if (part.length) await db.batch(part);
+        part = [];
+        size2 = 0;
+      };
+      for (const [k, v] of entries) {
+        const text2 = JSON.stringify(v);
+        if (part.length && size2 + text2.length > D1.bytes) await send();
+        part.push(put.bind(k, text2));
+        size2 += text2.length;
+      }
+      await send();
+    },
+    // However many keys, one call to the database: a batch of statements of 90 keys each.
+    async delMany(keys2) {
+      await table();
+      const parts = chunks(keys2, D1.keys);
+      if (parts.length) await db.batch(parts.map((part) => db.prepare(`DELETE FROM records WHERE k IN (${part.map(() => "?").join(",")})`).bind(...part)));
+    },
+    async getMany(keys2) {
+      await table();
+      const found = /* @__PURE__ */ new Map();
+      const parts = chunks([...new Set(keys2)], D1.keys);
+      const answers = parts.length ? await db.batch(parts.map((part) => db.prepare(`SELECT k, v FROM records WHERE k IN (${part.map(() => "?").join(",")})`).bind(...part))) : [];
+      for (const a of answers) for (const r of a && a.results || []) found.set(r.k, JSON.parse(r.v));
+      return keys2.map((k) => found.has(k) ? found.get(k) : null);
+    },
+    async keys(prefix) {
+      await table();
+      const { results } = await db.prepare("SELECT k FROM records WHERE k >= ? AND k < ? ORDER BY k").bind(prefix, `${prefix}￿`).all();
+      return (results || []).map((r) => r.k);
+    },
+    async drop(prefix) {
+      await table();
+      const under = [].concat(prefix);
+      if (under.length) await db.batch(under.map((x) => db.prepare("DELETE FROM records WHERE k >= ? AND k < ?").bind(x, `${x}￿`)));
     }
   };
 }

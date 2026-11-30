@@ -6,7 +6,6 @@ workers_dev = false
 [vars]
 CONNECTOR_BASE = "https://setup.example.com"
 DEPLOY_REPO = "second-brain-connector"
-EMAIL_FROM = ""
 
 [[d1_databases]]
 binding = "DB"
