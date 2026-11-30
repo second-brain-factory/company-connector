@@ -1,10 +1,12 @@
 # Second Brain connector
 
-The connector a company runs on its own account, so its people's Brains stay in its own GitHub. Each folder holds the
-connector for one kind of host, with its owner's guide:
+The connector a company runs on its own account, so its people's Brains stay with the company. Your licence is all it
+needs: it keeps the Brains itself until you connect your company's GitHub, and shows you each invitation link to pass
+on until you turn email on. Each guide below starts from your licence:
 
-| Folder | Where it runs |
+| Guide | Where it runs |
 |---|---|
+| [`node/COMPUTER.md`](node/COMPUTER.md) | Your own computer, for you alone, with no host to set up. It moves to a host with one download |
 | [`cloudflare/`](cloudflare/README.md) | Cloudflare Workers, the free plan is enough |
 | [`vercel/`](vercel/README.md) | Vercel, on a Pro team |
 | [`node/`](node/README.md) | Your own server or any cloud that runs containers |
