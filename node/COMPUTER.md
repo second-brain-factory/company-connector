@@ -21,7 +21,7 @@ Please start my Second Brain connector on this computer. It is a small program t
 
 1. Check that Node 22.13 or newer is installed (node --version). If it is not, stop and tell me.
 2. Make a folder called "second-brain-connector" in my home folder, if it is not there yet.
-3. Download https://github.com/second-brain-factory/company-connector/archive/refs/heads/main.zip and copy the files of its "node" folder into that folder. Leave the folder's "data" folder as it is: my records are in it.
+3. Download https://github.com/second-brain-factory/company-connector/archive/refs/heads/main.zip and copy start.mjs, server.mjs, version.json and package.json from its "node" folder into that folder. Leave the folder's "data" folder as it is: my records are in it.
 4. In that folder, start "node start.mjs" so that it keeps running after this chat ends, and tell me the address it prints.
 
 Do all of this yourself, and tell me briefly what you are doing. I only want to press Allow when your app asks.
