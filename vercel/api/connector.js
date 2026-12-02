@@ -5448,7 +5448,7 @@ var init_esm = __esm({
 });
 
 // sb:sb-build
-var sb_build_default = { "version": "1.0.8", "licenceKeys": [{ "keyId": "factory-online-2026-11", "publicKey": "hm+64as0SdXVxH9zaLciubV0iEBMJDJV31DsSJpExU4=" }], "releaseKeys": [{ "keyId": "release-2026-11", "publicKey": "rz/A4DpoSKqziuzMY6qmUR7GgCSsXjsiJUfCA1SuicE=" }], "factoryUrl": "https://second-brain-factory.com", "updatesUrl": "https://second-brain-factory.com/api/brain/connector-releases", "content": { "DASHBOARD": `<!doctype html>
+var sb_build_default = { "version": "1.0.9", "licenceKeys": [{ "keyId": "factory-online-2026-11", "publicKey": "hm+64as0SdXVxH9zaLciubV0iEBMJDJV31DsSJpExU4=" }], "releaseKeys": [{ "keyId": "release-2026-11", "publicKey": "rz/A4DpoSKqziuzMY6qmUR7GgCSsXjsiJUfCA1SuicE=" }], "factoryUrl": "https://second-brain-factory.com", "updatesUrl": "https://second-brain-factory.com/api/brain/connector-releases", "content": { "DASHBOARD": `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -8063,7 +8063,7 @@ The Brain is this person's memory. Their company keeps it, private to them, wher
 
 6. Acting outside the Brain (sending, publishing, booking, inviting, deleting). Prepare it, show it and ask. Act only on their yes for that exact thing, and report the id or link the tool returned.
 
-7. A company Brain is shared with the whole company. Read it with brain_list and brain_read and which: company, and name the file an answer comes from. Never put personal notes in it. A change to it goes as a suggestion with brain_suggest, and only when they ask: the owner or an admin approves it.
+7. A company Brain is shared with the whole company. Read it with brain_list and brain_read and which: company, and name the file an answer comes from. Where a project stands is the newest dated line under "## Timeline" on its page: read that page as it is now before you say where a project stands, and give the line's date. A page marked superseded or archived is history, never the current state. Never put personal notes in it. A change to it goes as a suggestion with brain_suggest, and only when they ask: the owner or an admin approves it.
 
 8. What the dashboard lists. .second-brain/records/ holds tasks.json (the to-do list), crm.json (relationships), projects.json (the short list of projects), routines.json (scheduled work), jobs.json (prepared work) and checklist.json (the checklist: each workflow set up, run and reviewed), as JSON. Read them when the work is about a task, a contact, a project or a schedule: they are part of what the person told you. Change one only when the person asks or a dashboard task says to. Read the file as it is now, change only the item named, keep every other item and every field you do not know, and write the whole file back in one commit. When the file is not there yet, create it in the shape below. A new item gets an id of eight letters and digits that no other item has. Shapes: tasks.json is {"mine":[{"id","title","notes","due":"YYYY-MM-DD or null","priority":"now, soon or later","status":"open, doing or done","created","done"}],"dismissed":{},"snoozed":{}}; crm.json is {"added":[{"id","org","person","role","stage","lastAt","lastHow","lastText"}],"stage":{"<id>":{"stage","at"}},"touches":{"<id>":[{"at","how","text"}]},"next":{"<id>":{"text","at"}}}; projects.json is [{"id","name","state":"moving, waiting, stuck or done","next","owner","why"}]; routines.json is [{"id","title","when","why","text","state"}]; jobs.json is [{"id","title","outcome","state"}]; checklist.json is {"workflows":[{"id","name","sources","access","skill","owner","reviewer","good","created","runs":[{"id","at","by","case","job","where","review":{"verdict":"accepted or sent-back","note","next","by","at"}}]}],"also":{"today","crm","routines","access"}}. Dates are YYYY-MM-DD and times are ISO, in UTC.
 
@@ -8815,7 +8815,9 @@ ${p.body}`;
     const all = [...head, ...head, ...head, ...terms(`${p.id.replace(/[/-]/g, " ")} ${String(p.data.summary || "")} ${p.body}`)];
     for (const t of all) tf[t] = (tf[t] || 0) + 1;
     for (const t of Object.keys(tf)) df[t] = (df[t] || 0) + 1;
-    return { id: p.id, path: p.path, title: p.title, type: p.type, aliases: p.aliases, snippet: snippetOf(p), len: all.length, tf };
+    const latest = p.md ? latestOf(p.body) : null;
+    const status = p.md ? statusOf(p) : null;
+    return { id: p.id, path: p.path, title: p.title, type: p.type, aliases: p.aliases, snippet: snippetOf(p), len: all.length, tf, ...latest ? { latest } : {}, ...status ? { status } : {} };
   });
   return { format: GRAPH_FORMAT, built, source, pages: out, edges, df };
 }
@@ -8823,6 +8825,33 @@ function nameRe(name) {
   const esc2 = String(name).trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+");
   return /\s/.test(String(name).trim()) ? new RegExp(`(?<![\\p{L}\\p{N}])${esc2}(?![\\p{L}\\p{N}])`, "iu") : new RegExp(`(?<![\\p{L}\\p{N}])${esc2}(?![\\p{L}\\p{N}])`, "u");
 }
+var DATED = /^\s*[-*]\s+\**(\d{4}-\d{2}-\d{2})\**\s*[:\u2013\u2014-]\s*(.+)$/;
+function latestOf(body) {
+  const lines2 = String(body).split(/\r?\n/);
+  let inside = false, best = null;
+  for (const line of lines2) {
+    const h = /^(#{1,6})\s+(.*)$/.exec(line);
+    if (h) {
+      inside = /^timeline\b/i.test(h[2].trim());
+      continue;
+    }
+    if (!inside) continue;
+    const m = DATED.exec(line);
+    if (m && (!best || m[1] >= best.date)) best = { date: m[1], line: m[2].replace(/[*_`]/g, "").trim().slice(0, 200) };
+  }
+  return best;
+}
+var STATUSES = /* @__PURE__ */ new Set(["working", "canonical", "superseded", "archived"]);
+function statusOf(p) {
+  const fromData = words(Array.isArray(p.data.status) ? p.data.status[0] : p.data.status)[0];
+  if (STATUSES.has(fromData)) return fromData;
+  for (const line of String(p.body).split(/\r?\n/).slice(0, 40)) {
+    const m = /^status\s*:\s*([a-z]+)/i.exec(line.replace(/^\s*[-*]\s+/, "").replace(/[*_`]/g, "").trim());
+    if (m && STATUSES.has(m[1].toLowerCase())) return m[1].toLowerCase();
+  }
+  return null;
+}
+var HISTORY = /* @__PURE__ */ new Set(["superseded", "archived"]);
 function snippetOf(p) {
   const summary = p.data.summary ? String(p.data.summary) : "";
   const text2 = (summary || p.body.replace(/^#.*$/gm, "").replace(/```[\s\S]*?```/g, " ")).replace(/\[\[([^\]|]+)\|?([^\]]*)\]\]/g, (_, a, b) => b || a.split("/").pop()).replace(/[*_`>#|]/g, " ").replace(/\s+/g, " ").trim();
@@ -8921,9 +8950,10 @@ function search(index, query, { relational = true, limit = 10 } = {}) {
     score.clear();
     for (const [id, f] of fused) score.set(id, f * (K + 1));
   }
+  for (const [id, s] of score) if (HISTORY.has(index.pages[prep.byId.get(id)].status)) score.set(id, s / 2);
   return [...score.entries()].filter(([, s]) => s > 0).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, Math.max(1, Math.min(50, limit))).map(([id, s]) => {
     const p = index.pages[prep.byId.get(id)];
-    return { page: p.id, path: p.path, title: p.title, type: p.type, score: Math.round(s * 1e3) / 1e3, snippet: p.snippet, why: why.get(id) || null };
+    return { page: p.id, path: p.path, title: p.title, type: p.type, score: Math.round(s * 1e3) / 1e3, snippet: p.snippet, why: why.get(id) || null, ...p.latest ? { latest: p.latest } : {}, ...p.status ? { status: p.status } : {} };
   });
 }
 function links(index, page, { limit = 60 } = {}) {
@@ -8939,7 +8969,7 @@ function links(index, page, { limit = 60 } = {}) {
   const rank = (a, b) => (a.type === "mentions") - (b.type === "mentions") || (a.type === "links_to") - (b.type === "links_to");
   const outgoing = (prep.out.get(id) || []).map((e) => show(e, e.to)).sort(rank);
   const incoming = (prep.into.get(id) || []).map((e) => show(e, e.from)).sort(rank);
-  return { page: id, path: p.path, title: p.title, type: p.type, snippet: p.snippet, outgoing: outgoing.slice(0, limit), incoming: incoming.slice(0, limit), more: Math.max(0, outgoing.length - limit) + Math.max(0, incoming.length - limit) };
+  return { page: id, path: p.path, title: p.title, type: p.type, snippet: p.snippet, ...p.latest ? { latest: p.latest } : {}, ...p.status ? { status: p.status } : {}, outgoing: outgoing.slice(0, limit), incoming: incoming.slice(0, limit), more: Math.max(0, outgoing.length - limit) + Math.max(0, incoming.length - limit) };
 }
 function counts(index) {
   const byType = {};
@@ -9492,41 +9522,63 @@ async function refresh({ current, currentText, factoryUrl, connectorVersion, key
 // pages.mjs
 var esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 var CSS = `
-:root{--ink:#141414;--muted:#5b554b;--paper:#fff;--panel:#f3f0ed;--line:#d9d3cc;--accent:#1f63b8;--ok:#1d6b3a;--ok-bg:#e3f1e7;--warn:#7a2e12;--warn-bg:#fbe8df;color-scheme:light dark}
-@media (prefers-color-scheme:dark){:root{--ink:#f2efe9;--muted:#b7afa3;--paper:#121212;--panel:#1d1c1b;--line:#3a3733;--accent:#7fb0ef;--ok:#9fd8b0;--ok-bg:#183222;--warn:#ffc2a6;--warn-bg:#3a2016}}
+:root{--f:'DM Sans',system-ui,-apple-system,'Segoe UI',sans-serif;--page:#eef2f8;--surface:#fff;--beige:#e6ecf5;--ink:#0f1a2b;--ink-3:#56647a;--action:#5d4a9c;--on-action:#fff;--now:#b42318;--ok:#1e6b45;--ink-mix:color-mix(in srgb,var(--ok) 12%,var(--surface));--now-mix:color-mix(in srgb,var(--now) 12%,var(--surface));--muted:var(--ink-3);--line:var(--beige);--panel:var(--surface);--paper:var(--page);--accent:var(--action);color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--page:#0a1120;--surface:#111a2c;--beige:#1f2c47;--ink:#eef3fb;--ink-3:#8a98b1;--action:#b9a8f2;--on-action:#0a1120;--now:#ff8a7a;--ok:#7fd1a5;--ink-mix:color-mix(in srgb,var(--ok) 18%,var(--surface));--now-mix:color-mix(in srgb,var(--now) 18%,var(--surface))}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;-webkit-font-smoothing:antialiased}
-header{display:flex;align-items:center;gap:14px;max-width:960px;margin:0 auto;padding:20px 16px;flex-wrap:wrap}
-.brand{font:700 15px ui-monospace,Menlo,Consolas,monospace;letter-spacing:.04em;text-transform:uppercase}
-.rule{width:1px;height:20px;background:var(--ink)}
-.prod{font:12px ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;color:var(--muted)}
+body{margin:0;background:var(--page);color:var(--ink);font:400 15px/22px var(--f);-webkit-font-smoothing:antialiased}
+header{display:flex;align-items:center;gap:12px;max-width:960px;margin:0 auto;padding:24px 16px;flex-wrap:wrap}
+.brand{font:700 15px/22px var(--f);letter-spacing:.04em;text-transform:uppercase}
+.rule{width:1px;height:16px;background:var(--ink-3)}
+.prod{font:600 13px/18px var(--f);letter-spacing:.08em;color:var(--ink-3)}
 main{max-width:960px;margin:0 auto;padding:8px 16px 64px}
 .narrow{max-width:480px;margin:6vh auto 0}
-h1{font-size:30px;line-height:1.1;letter-spacing:-.01em;margin:0 0 10px}
-h2{font-size:19px;margin:34px 0 10px}
-p{margin:0 0 14px}.muted{color:var(--muted)}
-.panel{background:var(--panel);padding:22px 20px;margin:0 0 16px}
-label{display:block;font-weight:700;font-size:14px;margin:0 0 6px}
-input,select,textarea{display:block;width:100%;margin:0 0 14px;padding:12px;border:1px solid var(--line);background:var(--paper);color:var(--ink);font:inherit;border-radius:0}
-textarea{min-height:120px;font:13px ui-monospace,Menlo,Consolas,monospace}
-input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:0}
-button,.button{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:12px 18px;border:0;background:var(--ink);color:var(--paper);font:700 15px inherit;font-family:inherit;cursor:pointer;text-decoration:none;border-radius:0}
-button.quiet,.button.quiet{background:transparent;color:var(--ink);border:1px solid var(--line)}
-button.danger{background:transparent;color:var(--warn);border:1px solid var(--warn)}
-.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+h1{font:600 28px/34px var(--f);margin:0 0 12px}
+h2{font:600 20px/28px var(--f);margin:40px 0 12px}
+h3{font:600 15px/22px var(--f);margin:16px 0 8px}
+p{margin:0 0 16px}.muted,.sub{color:var(--ink-3);font-size:13px;line-height:18px}
+.panel{background:var(--surface);padding:24px;margin:0 0 16px}
+label,legend{display:block;font:600 13px/18px var(--f);color:var(--ink-3);margin:0 0 8px;padding:0}
+fieldset{border:0;margin:0 0 16px;padding:0;min-width:0}
+input,select,textarea{display:block;width:100%;margin:0 0 16px;padding:10px 12px;border:0;background:var(--beige);color:var(--ink);font:inherit;border-radius:0}
+textarea{min-height:88px;font:13px/18px ui-monospace,Menlo,Consolas,monospace}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,.button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+button,.button{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 16px;border:0;background:var(--action);color:var(--on-action);font:600 15px/22px var(--f);cursor:pointer;text-decoration:none;border-radius:0;white-space:nowrap}
+button:hover,.button:hover{opacity:.86}
+button.quiet,.button.quiet{background:var(--beige);color:var(--ink)}
+button.danger{background:var(--beige);color:var(--now)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .row select{width:auto;margin:0}
-label.check{display:flex;gap:10px;align-items:center;font-weight:400;margin:0 0 14px}label.check input{width:auto;margin:0}
-.msg{padding:12px 14px;margin:0 0 16px}.msg.ok{background:var(--ok-bg);color:var(--ok)}.msg.err{background:var(--warn-bg);color:var(--warn)}
-ol.steps{padding-left:22px;margin:0 0 14px}ol.steps li{margin:0 0 10px}
-.copy{display:flex;gap:8px;align-items:stretch}.copy input{margin:0;font:14px ui-monospace,Menlo,Consolas,monospace}.copy textarea{margin:0}
-table{width:100%;border-collapse:collapse;margin:0 0 14px}th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top;font-size:15px}
-th{font-size:13px;color:var(--muted);font-weight:600}
-.tag{display:inline-block;padding:2px 8px;font-size:12px;border:1px solid var(--line)}
-.state{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0 0 14px}.state b{font-weight:700}
-.dot{display:inline-block;width:9px;height:9px;margin-right:6px;background:var(--ok)}.dot.no{background:var(--warn)}.dot.off{background:var(--line)}
+label.check{display:flex;gap:8px;align-items:center;font:400 15px/22px var(--f);color:var(--ink);margin:0 0 16px}label.check input{width:auto;margin:0}
+.msg{padding:12px 16px;margin:0 0 16px}.msg.ok{background:var(--ink-mix);color:var(--ok)}.msg.err{background:var(--now-mix);color:var(--now)}
+ol.steps{padding-left:22px;margin:0 0 16px}ol.steps li{margin:0 0 16px}
+.copy{display:flex;gap:8px;align-items:stretch;margin:8px 0}.copy input{margin:0;font:13px/18px ui-monospace,Menlo,Consolas,monospace}.copy textarea{margin:0}
+table{width:100%;border-collapse:collapse;margin:0 0 16px;background:var(--surface)}th,td{text-align:left;padding:12px;vertical-align:top}
+tbody tr+tr td{box-shadow:inset 0 1px 0 var(--page)}
+th{font:600 13px/18px var(--f);color:var(--ink-3)}
+.tag{display:inline-block;padding:2px 8px;font-size:13px;line-height:18px;background:var(--beige)}
+.state{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;margin:0 0 16px}.state b{font-weight:600}
+.dot{display:inline-block;width:8px;height:8px;margin-right:8px;background:var(--ok)}.dot.no{background:var(--now)}.dot.off{background:var(--beige)}
 code{font:13px ui-monospace,Menlo,Consolas,monospace;word-break:break-all}
-pre{font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--panel);padding:18px 16px;margin:0 0 16px}
-@media (max-width:620px){h1{font-size:25px}table thead{display:none}table,tbody,tr,td{display:block;width:100%}tr{border-bottom:1px solid var(--line);padding:8px 0}td{border:0;padding:3px 0}}
+pre{font:13px/20px ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--surface);padding:16px;margin:0 0 16px}
+pre.cmd{user-select:all;-webkit-user-select:all;background:var(--beige);margin:8px 0}
+details.panel>summary{cursor:pointer;font-weight:600}
+.swatches{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.sw{position:relative;margin:0;cursor:pointer}.sw input,.chip input,.sw-any>input[type=radio]{position:absolute;opacity:0;width:1px;height:1px;margin:0}
+.sw span{display:block;width:32px;height:32px;background:var(--sw);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 24%,transparent)}
+.sw input:checked+span{outline:2px solid var(--ink);outline-offset:2px}.sw input:focus-visible+span,.chip input:focus-visible+span{outline:2px solid var(--ink);outline-offset:2px}
+.sw-any{display:inline-flex;align-items:center;gap:8px;margin:0;cursor:pointer;color:var(--ink);font:600 13px/18px var(--f)}
+.sw-any span{padding:7px 12px;background:var(--beige)}.sw-any input:checked+span{outline:2px solid var(--ink);outline-offset:2px}
+.sw-any input[type=color]{width:40px;height:32px;padding:0;margin:0;background:none}
+.preview{display:flex;align-items:center;gap:12px;background:var(--page);padding:12px 16px;margin:0 0 16px}
+.preview .mark{display:inline-grid;place-items:center;width:32px;height:32px;background:var(--brand);color:#fff;font-weight:600}
+.preview b{font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+.preview .go{margin-left:auto;padding:7px 12px;background:var(--brand);color:#fff;font-weight:600;font-size:13px;line-height:18px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.chip{position:relative;margin:0;cursor:pointer;font:400 13px/18px var(--f);color:var(--ink)}
+.chip span{display:inline-block;padding:6px 10px;background:var(--beige);color:var(--ink-3)}
+.chip span::before{content:'+ '}
+.chip input:checked+span{background:var(--ink);color:var(--surface)}.chip input:checked+span::before{content:''}
+@media (max-width:620px){h1{font-size:20px;line-height:28px}.panel{padding:16px}table thead{display:none}table,tbody,tr,td{display:block;width:100%}tr{padding:8px 0}td{padding:4px 12px}}
 `;
 function layout({ company, title, body, narrow = false, refresh: refresh2 = null }) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">${refresh2 ? `<meta http-equiv="refresh" content="${Number(refresh2.after) || 1};url=${esc(refresh2.to)}">` : ""}<title>${esc(title)}</title><style>${CSS}</style></head><body><header>${company ? `<span class="brand">${esc(company)}</span><span class="rule"></span><span class="prod">SECOND BRAIN</span>` : '<span class="brand">Second Brain</span>'}</header><main${narrow ? ' class="narrow"' : ""}>${body}</main></body></html>`;
@@ -9534,11 +9586,11 @@ function layout({ company, title, body, narrow = false, refresh: refresh2 = null
 var message = (m) => m ? `<p class="msg ${m.ok ? "ok" : "err"}" role="${m.ok ? "status" : "alert"}">${esc(m.text)}</p>` : "";
 var hidden = (fields) => Object.entries(fields).map(([k, v]) => `<input type="hidden" name="${esc(k)}" value="${esc(v)}">`).join("");
 var copyField = (id, value) => `<div class="copy"><input id="${esc(id)}" readonly value="${esc(value)}"></div>`;
-var copyText = (id, value) => `<div class="copy"><textarea id="${esc(id)}" readonly rows="${String(value).split("\n").length + 4}">${esc(value)}</textarea></div>`;
+var copyCommand = (id, value) => `<pre class="cmd" id="${esc(id)}">${esc(value)}</pre>`;
 
 // workspace.mjs
 var ROLES = ["owner", "admin", "member"];
-var STATUSES = ["invited", "active", "removed"];
+var STATUSES2 = ["invited", "active", "removed"];
 var DAY = 864e5;
 var LIMITS = { invite: 14 * DAY, browser: 30 * DAY, refresh: 60 * DAY, access: 10 * 6e4, code: 5 * 6e4, signin: 15 * 6e4, handSignin: DAY };
 var WAYS = [...FLAVORS, "both"];
@@ -9786,13 +9838,14 @@ function workspace(store, { now = () => Date.now() } = {}) {
   async function log(n = 50) {
     return (await store.list("audit:")).slice(-n).reverse().map((r) => r.value);
   }
-  return { people, person, byEmail, current, add, invite, take, redeem, confirm, signInLink, remove, change, handOver, amend, newBrowser, browser, endBrowser, newRefresh, useRefresh, signOutAll, tidy, audit, log, STATUSES };
+  return { people, person, byEmail, current, add, invite, take, redeem, confirm, signInLink, remove, change, handOver, amend, newBrowser, browser, endBrowser, newRefresh, useRefresh, signOutAll, tidy, audit, log, STATUSES: STATUSES2 };
 }
 
 // updates.mjs
 var dec3 = new TextDecoder();
 var KIND2 = "company-connector-releases";
 var CHECK = 6 * 36e5;
+var RETRY = 5 * 6e4;
 var START = 36e5;
 var PLATFORMS = { mac: "Mac with Apple silicon", "mac-intel": "Mac with an Intel chip", windows: "Windows PC" };
 var MODES = ["approve", "auto"];
@@ -9803,6 +9856,14 @@ function newer(a, b) {
   return false;
 }
 var APPS = "https://github.com/second-brain-factory/company-connector/releases/download/";
+function appCommand(platform, file) {
+  const q = (v) => `'${String(v).replace(/'/g, "''")}'`;
+  if (platform === "windows") {
+    return `$d = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'Second Brain'; New-Item -ItemType Directory -Force $d | Out-Null; Set-Location $d; Invoke-WebRequest -UseBasicParsing ${q(file.url)} -OutFile starter.zip; if ((Get-FileHash starter.zip -Algorithm SHA256).Hash -ne ${q(file.sha256)}) { Remove-Item starter.zip; Write-Error 'The download does not match our release. Nothing was installed.' } else { tar -xkf starter.zip; Remove-Item starter.zip; ./.second-brain/runtime/node.exe .second-brain/dashboard/start.mjs --install-command }`;
+  }
+  const sh = (v) => `'${String(v).replace(/'/g, "'\\''")}'`;
+  return `mkdir -p ~/Documents/'Second Brain' && cd ~/Documents/'Second Brain' && curl -fsSL -o starter.zip ${sh(file.url)} && echo ${sh(`${file.sha256}  starter.zip`)} | shasum -a 256 -c - && unzip -n -q starter.zip && rm starter.zip && ./.second-brain/runtime/node .second-brain/dashboard/start.mjs --install-command`;
+}
 async function readReleases(text2, keys2, now = Date.now()) {
   const o = await openEnvelope(text2, keys2, now);
   if (!o || o.kind !== KIND2 || o.v !== 1 || !Array.isArray(o.releases)) return null;
@@ -9841,24 +9902,31 @@ function updates({ store, fetchImpl = (...a) => fetch(...a), now = () => Date.no
       await store.del(LOCK);
     }
   }
+  const due = (r) => r.missed && now() - r.missed.at < RETRY ? false : !r.checked || now() - r.checked >= CHECK || !!r.missed;
   async function list(r, force = false) {
-    if (updatesUrl && (force || !r.checked || now() - r.checked >= CHECK)) {
+    if (updatesUrl && (force || due(r))) {
       let text2 = null;
+      let why = "Our release list could not be reached.";
       try {
         const lt = await licenceText();
         const res = await fetchImpl(updatesUrl, { headers: { accept: "text/plain", ...lt ? { "x-brain-licence": lt } : {} }, signal: AbortSignal.timeout(8e3) });
         if (res.ok) {
           const got = (await res.text()).trim();
           if (await readReleases(got, releaseKeys, now())) text2 = got;
-        }
+          else why = "The release list we got was not signed by us.";
+        } else why = res.status === 401 || res.status === 403 ? "Our release list did not accept this licence." : `Our release list answered ${res.status}.`;
       } catch {
       }
-      await amend((x) => {
-        if (text2) x.list = text2;
-        x.checked = now();
-      });
-      if (text2) r.list = text2;
-      r.checked = now();
+      const at = now();
+      const note = (x) => {
+        if (text2) {
+          x.list = text2;
+          x.checked = at;
+          delete x.missed;
+        } else x.missed = { at, why };
+      };
+      await amend(note);
+      note(r);
     }
     return r.list && await readReleases(r.list, releaseKeys, now()) || { releases: [] };
   }
@@ -9987,6 +10055,17 @@ function updates({ store, fetchImpl = (...a) => fetch(...a), now = () => Date.no
      * it (#4771), so nothing is opened by hand. A zip anywhere else, or one with no fingerprint, is not offered. Null:
      * none yet.
      */
+    /** Why the last look for releases did not get the list, while the list is still missing: { at, why } or null. */
+    async missed() {
+      return (await record()).missed || null;
+    },
+    /** The next look asks for the list again, as when a licence has just been saved: what it covers may have changed. */
+    async stale() {
+      await amend((x) => {
+        delete x.checked;
+        delete x.missed;
+      });
+    },
     async appFile(platform, licence = null) {
       const r = await appRelease(platform, licence);
       return r ? { url: r.files[platform].url, sha256: r.files[platform].sha256, version: r.version } : null;
@@ -10276,6 +10355,8 @@ var sentence = (t) => {
   return /[.!?]$/.test(x) ? x : `${x}.`;
 };
 var LICENCE_CHECK = 12 * 36e5;
+var SWATCHES = ["#5d4a9c", "#2470cf", "#0f6b78", "#1e6b45", "#a8327f", "#b42318", "#0f1a2b"];
+var NEVER_EXAMPLES = ["Passwords and keys", "Staff salaries", "Health data", "Client contracts", "Bank details"];
 var COOKIE = "sb_session";
 var COMPANY_REPO = "company-brain";
 var WAY_ORDER = ["cloud-first", "local-first", "both"].filter((w) => WAYS.includes(w));
@@ -10482,6 +10563,7 @@ function createConnector(config) {
         delete next.withdrawn;
         await people.audit(null, "licence restored", null);
       } else if (!sameTerms(l.licence, r.licence)) await people.audit(null, "licence renewed", null);
+      if (!sameTerms(l.licence, r.licence)) await up.stale();
     }
     if (r.withdrawn && !l.withdrawn) {
       next.withdrawn = r.withdrawn;
@@ -10654,27 +10736,32 @@ function createConnector(config) {
     const connected = apps.length ? `<div class="state">${apps.map(([k, x]) => `<b>${APP_NAMES[k]}</b><span><span class="dot${x.mode ? "" : " no"}"></span>Connected: ${SAVING[x.mode] || SAVING.unchecked}</span>`).join("")}</div>` : "";
     const cloud = `<h2>Add your connector</h2><p>A paid Claude or ChatGPT plan. ${link(PLAN_LINKS.claude, "Claude: custom connectors")} · ${link(PLAN_LINKS.chatgpt, "ChatGPT: plans")}</p>${copyField("address", address)}${connected}<ol class="steps"><li><b>Claude</b>, at claude.ai in a browser: open <b>Plugins</b>, press <b>Add</b>, then <b>Add custom connector</b>. Type a name, paste the address, press <b>Continue</b>, then <b>Add</b>, and sign in.</li><li><b>ChatGPT</b>, at chatgpt.com in a browser: open <b>Plugins</b>, press <b>Add</b>, then <b>Add custom MCP server</b>. Type a name, paste the address, set <b>Authentication</b> to <b>OAuth</b>, tick <b>I understand and want to continue</b>, press <b>Create as a plugin</b>, then <b>Connect</b>, and sign in.</li><li>In a company Claude or ChatGPT workspace, its owner or admin adds the connector first. Then you connect to it and sign in.</li><li>Ask: <i>check that my Second Brain can save</i>. It saves one small file to your Brain, reads it back and answers <b>${esc(SAVED_AND_READ_BACK.slice(0, -1))}</b>, or says how saving works in your app.</li><li>Then ask: <i>open my Second Brain dashboard</i>.</li></ol><p class="muted">On a personal ChatGPT plan, OpenAI may use what ChatGPT reads through a connector to train its models, unless <b>Improve the model for everyone</b> is off in your ChatGPT settings.</p>`;
     const chat2 = p.flavor !== "local-first", computer = p.flavor !== "cloud-first";
-    const zips = !computer || !l || l.withdrawn ? [] : (await Promise.all(Object.entries(PLATFORMS).map(async ([k, name]) => [name, await up.appFile(k, l.licence)]))).filter(([, f]) => f);
-    const ask = `Please set up my Second Brain on this computer. My company gave it to me, and I want it.
-
-Here is what I expect, and you can check it in the folder: a small dashboard that runs only on this computer, using the copy of Node inside the folder. It adds one command to my skills. While I set up, the dashboard gives you setup jobs, one at a time.
-
-1. Work in the folder this chat is in, if I made it for my Second Brain or it is empty. Otherwise make a folder called "Second Brain" in my Documents folder and work there.
-2. Download the file for this computer into that folder as starter.zip:
-${zips.map(([name, f]) => `   ${name}: ${f.url}
-   SHA-256: ${f.sha256}`).join("\n")}
-3. Check that its SHA-256 fingerprint matches. If it does not, stop and tell me.
-4. Unzip it there, adding only the files that are not there yet and never over a file that is already there.
-5. Read AI-SETUP.md in that folder, run the program it names, and do what it says.
-
-Do all of this yourself, and tell me briefly what you are doing. I only want to press Allow when your app asks.`;
-    const local = zips.length ? `<h2>Set up the Second Brain app</h2><ol class="steps"><li>On your computer, open <b>Claude</b> (the Code tab) or <b>ChatGPT</b> (Codex), and send it this message:${copyText("ask", ask)}</li><li>When the app asks for your company's address, paste this, then press Continue on the page it opens:${copyField("address", base)}</li></ol>` : `<h2>Set up the Second Brain app</h2><p>The app is not here yet. Ask your owner.</p>`;
-    return html(200, await page("Your Second Brain", `<h1>Hello, ${esc(p.name)}</h1>${l && l.withdrawn ? message({ text: "Your company's licence was withdrawn. Ask your owner." }) : ""}${chat2 ? secure ? cloud : `<p>${esc(ONLY_HERE.replace(" below", ", on your workspace's page,"))}</p>` : ""}${computer ? local : ""}${p.handLink ? `<p class="muted">Your owner made a sign-in link for you on ${esc(String(p.handLink.at).slice(0, 10))}.</p>` : ""}${isAdmin ? '<p><a class="button quiet" href="/admin">Manage the workspace</a></p>' : ""}<form method="post" action="/signout"><button class="quiet">Sign out of this browser</button></form>`));
+    const zips = !computer || !l || l.withdrawn ? [] : (await Promise.all(Object.keys(PLATFORMS).map(async (k) => [k, await up.appFile(k, l.licence)]))).filter(([, f]) => f);
+    const missed = computer && !zips.length && isAdmin && l && !l.withdrawn ? await up.missed() : null;
+    const checkAgain = `<form method="post" action="/admin/app-check"><button class="quiet">Check again</button></form>`;
+    const local = zips.length ? `<h2>Set up the Second Brain app</h2><ol class="steps"><li>Open <b>Terminal</b> on a Mac or <b>PowerShell</b> on Windows, paste the command for your computer and press Return. It makes a <b>Second Brain</b> folder in your Documents.${zips.map(([k, f]) => `<h3>${esc(PLATFORMS[k])}</h3>${copyCommand(`app-${k}`, appCommand(k, f))}<p><a class="button quiet" href="${esc(f.url)}">Download</a></p>`).join("")}</li><li>Open <b>Claude</b> (the Code tab) or <b>ChatGPT</b> (Codex) in that folder and type <b>/second-brain</b>.</li><li>When the app asks for your company's address, paste this, then press Continue on the page it opens:${copyField("address", base)}</li></ol>` : isAdmin && l && !l.withdrawn ? `<h2>Set up the Second Brain app</h2><p>${esc(missed ? missed.why : "No app release covers this licence yet.")}</p>${checkAgain}` : `<h2>Set up the Second Brain app</h2><p>The app is not here yet. Ask your owner.</p>`;
+    return html(200, await page("Your Second Brain", `<h1>Hello, ${esc(p.name)}</h1>${l && l.withdrawn ? message({ text: "Your company's licence was withdrawn. Ask your owner." }) : ""}${chat2 ? secure ? cloud : `<p>${esc(ONLY_HERE.replace(" below", ", on your workspace's page,"))}</p>` : ""}${computer ? local : ""}${p.handLink ? `<p class="muted">Your owner made a sign-in link for you on ${esc(String(p.handLink.at).slice(0, 10))}.</p>` : ""}${isAdmin ? '<p><a class="button quiet" href="/admin">Company settings</a></p>' : ""}<form method="post" action="/signout"><button class="quiet">Sign out of this browser</button></form>`));
   }
   async function brainFilePage(p, at) {
     const r = saidTo(p, await brainCall(p, "brain_read", { path: String(at || ""), which: "mine" }));
     const body2 = r.problem ? message({ text: r.problem }) : `<p><code>${esc(r.path)}</code></p><pre>${esc(r.text)}</pre>`;
     return html(r.problem ? r.missing ? 404 : r.status || 400 : 200, await page("Your Brain", `<h1>Your Brain</h1>${body2}<p><a href="/welcome">Your own way in</a></p>`));
+  }
+  function companySetupForm(c, company) {
+    const now2 = c && /^#[0-9a-fA-F]{6}$/.test(c.colour || "") ? c.colour.toLowerCase() : "";
+    const swatches = [...new Set([now2, ...SWATCHES].filter(Boolean))];
+    const name = c && (c.brainName || c.name) || company || "Your company";
+    const kept2 = c && c.neverInAi || [];
+    const examples = NEVER_EXAMPLES.filter((x) => !kept2.some((k) => k.toLowerCase() === x.toLowerCase()));
+    const chip = (v, on) => `<label class="chip"><input type="checkbox" name="never" value="${esc(v)}"${on ? " checked" : ""}><span>${esc(v)}</span></label>`;
+    const picked = swatches.map((hex2, i) => `.cs:has(#sw-${i}:checked){--brand:${hex2}}`).join("");
+    return `<style>${picked}</style><form method="post" action="/admin/company-setup" class="cs" style="--brand:${now2 || SWATCHES[0]}"><input type="hidden" name="do" value="fields">
+<label for="brainName">Your Brain's name</label><input id="brainName" name="brainName" maxlength="60" value="${esc(c ? c.brainName : "")}" placeholder="${esc(name)}">
+<fieldset><legend>Your colour</legend><div class="swatches">${swatches.map((hex2, i) => `<label class="sw" style="--sw:${hex2}" title="${hex2}"><input type="radio" name="colour" id="sw-${i}" value="${hex2}"${(now2 ? hex2 === now2 : i === 0) ? " checked" : ""}><span></span></label>`).join("")}<label class="sw-any"><input type="radio" name="colour" value="custom"><span>Pick any colour</span><input type="color" name="colourCustom" value="${now2 || SWATCHES[0]}" aria-label="Any colour"></label></div></fieldset>
+<div class="preview" aria-hidden="true"><span class="mark">${esc(String(name).trim().charAt(0).toUpperCase() || "S")}</span><b>${esc(name)}</b><span class="go">Try a skill</span></div>
+<label for="workFocus">Most of the work here is</label><input id="workFocus" name="workFocus" maxlength="300" value="${esc(c ? c.workFocus : "")}">
+<fieldset><legend>Never put into an AI</legend><div class="chips">${kept2.map((v) => chip(v, true)).join("")}${examples.map((v) => chip(v, false)).join("")}</div><label for="neverInAi" class="sub">Add your own, one per line</label><textarea id="neverInAi" name="neverInAi" rows="2"></textarea></fieldset>
+<button>Save</button></form>`;
   }
   async function adminPage(p, msg = null, shown = null) {
     const w = await where();
@@ -10729,8 +10816,7 @@ Do all of this yourself, and tell me briefly what you are doing. I only want to 
     if (!owner) return html(200, layout({ company: settings.company, title: "Your workspace", body: `${top}${suggestions}${end}` }));
     const cs = w.client ? await companySetupNow(w) : null;
     const preparedPeople = cs && cs.prepared && Array.isArray(cs.prepared.people) ? cs.prepared.people.length : 0;
-    const setupPanel = w.client ? `<h2>Company setup</h2><div class="panel">${cs ? `<p><b>${esc(cs.company.brainName || cs.company.name)}</b>${preparedPeople ? `: ${preparedPeople} ${preparedPeople === 1 ? "person" : "people"} prepared` : ""}</p>` : ""}<form method="post" action="/admin/company-setup"><label for="brainName">Your Brain's name</label><input id="brainName" name="brainName" maxlength="60" value="${esc(cs ? cs.company.brainName : "")}"><label for="colour">Your colour</label><input id="colour" name="colour" maxlength="7" placeholder="#2470cf" pattern="#[0-9a-fA-F]{6}" value="${esc(cs ? cs.company.colour : "")}"><label for="workFocus">Most of the work here is</label><input id="workFocus" name="workFocus" maxlength="300" value="${esc(cs ? cs.company.workFocus : "")}"><label for="neverInAi">Never put into an AI, one per line</label><textarea id="neverInAi" name="neverInAi">
-${esc(cs ? cs.company.neverInAi.join("\n") : "")}</textarea><button class="quiet" name="do" value="fields">Save</button></form>${cs ? '<form method="post" action="/admin/company-setup"><button class="danger" name="do" value="remove">Remove the company setup</button></form>' : ""}</div>` : "";
+    const setupPanel = w.client ? `<h2>Company setup</h2><div class="panel">${cs && preparedPeople ? `<p>${preparedPeople} ${preparedPeople === 1 ? "person" : "people"} prepared</p>` : ""}${companySetupForm(cs ? cs.company : null, settings.company)}${cs ? '<form method="post" action="/admin/company-setup"><button class="danger">Remove the company setup</button><input type="hidden" name="do" value="remove"></form>' : ""}</div>` : "";
     const prepared2 = w.client ? `<h2>Prepared Brain</h2><div class="panel">${settings.prepared ? `<p>${esc(settings.prepared.name)}: ${settings.prepared.files} files, added ${esc(String(settings.prepared.at).slice(0, 10))}.</p>` : ""}<form method="post" action="/admin/prepared"><label for="prepared">${settings.prepared ? "A newer prepared Brain from Second Brain" : "The prepared Brain Second Brain sent you"}</label><textarea id="prepared" name="prepared" required></textarea><button>Check it</button></form></div>` : "";
     const emailPanel = !secure || mail && mail.by === "host" ? "" : `<h2>Email</h2><div class="panel">${mail ? `<p>Invitations and sign-in codes go to each person's own inbox, from ${esc(mail.from)}.</p><form method="post" action="/admin/email"><button class="quiet" name="do" value="off">Turn email off</button></form>` : `<p>With email on, invitations and sign-in codes go to each person's own inbox, through your company's own <a href="https://resend.com" target="_blank" rel="noopener noreferrer">Resend</a> account. With it off, you pass each link on yourself.</p><form method="post" action="/admin/email"><label for="key">Your Resend API key</label><input id="key" name="key" type="password" autocomplete="off" required><label for="from">Sender, on a domain verified in Resend</label><input id="from" name="from" required placeholder="Second Brain &lt;brain@yourcompany.com&gt;"><button class="quiet" name="do" value="on">Turn email on</button></form>`}</div>`;
     const orgForm = (label) => `<form method="post" action="/admin/github/start"><label for="org">Your GitHub organisation's name</label><input id="org" name="org" required pattern="[A-Za-z0-9-]{1,39}" autocapitalize="off"><button class="quiet">${label}</button></form>`;
@@ -10776,6 +10862,7 @@ ${esc(cs ? cs.company.neverInAi.join("\n") : "")}</textarea><button class="quiet
     const done = await oneAtATime("claimlock", 3e4, async () => {
       if ((await people.people()).some((x) => x.role === "owner")) return redirect("/admin");
       await store.put("licence", { text: r.text, licence: r.licence, checked: now(), reachable: true });
+      await up.stale();
       await store.put("settings", { ...await settingsOf(), company: r.licence.company.name, companyRepo: COMPANY_REPO, brains: "here", since: new Date(now()).toISOString() });
       const added = await people.add({ name: f.get("name"), email: f.get("email"), role: "owner", flavor, licence: r.licence, repo: null, status: "active" });
       if (added.problem) return claimPage({ text: added.problem });
@@ -11528,7 +11615,9 @@ ${base}/admin` });
       }
       if (f.get("do") === "fields") {
         const said = (k, n) => String(f.get(k) || "").trim().slice(0, n);
-        return brandCompany(p, { brainName: said("brainName", 60), colour: said("colour", 7), workFocus: said("workFocus", 300), neverInAi: String(f.get("neverInAi") || "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean) });
+        const colour = said("colour", 7) === "custom" ? said("colourCustom", 7) : said("colour", 7);
+        const never = [...f.getAll("never"), ...String(f.get("neverInAi") || "").split(/\r?\n/)].map((l) => String(l).trim().slice(0, 200)).filter(Boolean);
+        return brandCompany(p, { brainName: said("brainName", 60), colour, workFocus: said("workFocus", 300), neverInAi: [...new Set(never)] });
       }
       return { problem: "Nothing was changed." };
     } catch (e) {
@@ -11640,7 +11729,7 @@ ${base}/admin` });
     { name: "brain_suggest", title: "Suggest a change to the company Brain", description: "Sends a change to the company Brain for the owner or an admin to approve, when the person asks. Never personal notes.", inputSchema: { type: "object", properties: { files: { type: "array", maxItems: 20, items: { type: "object", properties: { path: { type: "string", maxLength: 200 }, text: { type: ["string", "null"] } }, required: ["path", "text"] } }, title: { type: "string", maxLength: 120 }, why: { type: "string", maxLength: 1e3 } }, required: ["files", "title"] }, annotations: { readOnlyHint: false, destructiveHint: false } }
   ];
   const GRAPH_TOOLS = [
-    { name: "brain_search", title: "Search the Brain", description: "Searches the company Brain (which: company, the default) or the person's own Brain (which: mine) for a question, and answers the pages that best match, each with its path, title, type and a short snippet. relational: true (the default) also follows the links between people, companies and projects: the ones the question names, and the pages linked to them, come up with the link that brought them. Use it for who, which client, which project and who works with whom; read a page in full with brain_read.", inputSchema: { type: "object", properties: { query: { type: "string", maxLength: 300 }, which: { type: "string", enum: ["mine", "company"] }, relational: { type: "boolean" }, limit: { type: "integer", minimum: 1, maximum: 20 } }, required: ["query"] }, annotations: { readOnlyHint: true } },
+    { name: "brain_search", title: "Search the Brain", description: "Searches the company Brain (which: company, the default) or the person's own Brain (which: mine) for a question, and answers the pages that best match, each with its path, title, type and a short snippet. relational: true (the default) also follows the links between people, companies and projects: the ones the question names, and the pages linked to them, come up with the link that brought them. Use it for who, which client, which project and who works with whom; read a page in full with brain_read. A page with a dated Timeline gives its newest line as latest (date and line): say where a project stands from that line, with its date, and read the page for more. A page whose status is superseded or archived is history, never the current state.", inputSchema: { type: "object", properties: { query: { type: "string", maxLength: 300 }, which: { type: "string", enum: ["mine", "company"] }, relational: { type: "boolean" }, limit: { type: "integer", minimum: 1, maximum: 20 } }, required: ["query"] }, annotations: { readOnlyHint: true } },
     { name: "brain_links", title: "Links of a Brain page", description: "One page's links in both directions, each with its type (works_at, client_of, leads, mentions and others): which pages it links to and which link to it. page: its path, such as knowledge/people/jan-kowalski.md, or its title.", inputSchema: { type: "object", properties: { page: { type: "string", maxLength: 200 }, which: { type: "string", enum: ["mine", "company"] } }, required: ["page"] }, annotations: { readOnlyHint: true } }
   ];
   const BRAIN_CALLS = ["brain_list", "brain_read", "brain_save", "brain_delete", "brain_suggest", "brain_search", "brain_links"];
@@ -12124,6 +12213,10 @@ ${esc(f2.text)}</textarea>`);
       if (m2) return owner ? deleteBrainOf(p, m2[1], await form(req)) : only("deletes a Brain");
       m2 = /^\/admin\/suggestions\/(\d{1,7})\/(approve|decline)$/.exec(path);
       if (m2) return suggestionAction(p, Number(m2[1]), m2[2], (await form(req)).get("from"));
+      if (path === "/admin/app-check") {
+        await up.stale();
+        return redirect("/welcome");
+      }
       if (path === "/admin/updates") {
         if (!owner) return only("installs updates");
         const f = await form(req);

@@ -7,40 +7,54 @@ your skills and your company's setup.
 
 ## What you need
 
-- **Your licence.** It is in your purchase email: a long line of text.
-- **A Mac or a Windows computer** with Claude (the Code tab) or ChatGPT (Codex), on a paid plan.
-- **Node 22.13 or newer.** Your AI checks this in Step 1 and tells you if it is missing; it comes from
-  [nodejs.org](https://nodejs.org).
+- **Your licence.** It is in your purchase email: a long line of text. Keep it private.
+- **A Mac or a Windows computer with Claude Code or Codex:** Claude with its **Code** tab, or ChatGPT with **Codex**,
+  on a paid plan.
+- **Node 22.13 or newer, installed from [nodejs.org](https://nodejs.org).** Download the installer and run it. Check
+  it: open Terminal (Mac) or PowerShell (Windows) and type `node --version`.
 
 ## Step 1: Start it
 
-In Claude (the Code tab) or ChatGPT (Codex), send this message:
+Open **Terminal** (Mac) or **PowerShell** (Windows), paste the command for your computer and press Enter. It prints
+your address, such as `http://localhost:8080/admin`. Leave that window open: Second Brain runs while it is open.
+
+Mac, in Terminal:
 
 ```
-Please start my Second Brain connector on this computer. It is a small program that answers only to this computer.
-
-1. Check that Node 22.13 or newer is installed (node --version). If it is not, stop and tell me.
-2. Make a folder called "second-brain-connector" in my home folder, if it is not there yet.
-3. Download https://github.com/second-brain-factory/company-connector/archive/refs/heads/main.zip and copy start.mjs, server.mjs, version.json and package.json from its "node" folder into that folder. Leave the folder's "data" folder as it is: my records are in it.
-4. In that folder, start "node start.mjs" so that it keeps running after this chat ends, and tell me the address it prints.
-
-Do all of this yourself, and tell me briefly what you are doing. I only want to press Allow when your app asks.
+mkdir -p ~/second-brain-connector && cd ~/second-brain-connector && curl -fsSL https://github.com/second-brain-factory/company-connector/archive/refs/heads/main.zip -o connector.zip && unzip -qjo connector.zip 'company-connector-main/node/start.mjs' 'company-connector-main/node/server.mjs' 'company-connector-main/node/version.json' 'company-connector-main/node/package.json' && rm connector.zip && node start.mjs
 ```
 
-It answers with an address such as `http://localhost:8080/admin`. To start it yourself instead, open Terminal (Mac)
-or PowerShell (Windows) in that folder and run `node start.mjs`; it runs for as long as that window stays open.
+Windows, in PowerShell:
 
-After your computer restarts, send your AI: *start node start.mjs in the second-brain-connector folder in my home
-folder, so that it keeps running, and tell me the address it prints*. Your records are in that folder's `data`
-folder, so nothing is lost between starts.
+```
+$d = "$HOME\second-brain-connector"; New-Item -ItemType Directory -Force $d | Out-Null; Set-Location $d; Invoke-WebRequest -UseBasicParsing https://github.com/second-brain-factory/company-connector/archive/refs/heads/main.zip -OutFile connector.zip; Expand-Archive connector.zip -DestinationPath unzipped -Force; Copy-Item unzipped\company-connector-main\node\start.mjs, unzipped\company-connector-main\node\server.mjs, unzipped\company-connector-main\node\version.json, unzipped\company-connector-main\node\package.json -Destination . -Force; Remove-Item connector.zip, unzipped -Recurse -Force; node start.mjs
+```
 
-## Step 2: Set it up
+Claude and Codex are built not to download a program and keep it running for you, so you paste this one yourself.
 
-1. Open the address, paste your licence, type your name and email, and press **Continue**.
-2. Press **Your own way in** at the bottom of the page and follow it: it gives you one message for your AI, which
-   sets up the Second Brain app, and the address to paste when the app asks for your company's address.
-3. Under **Company setup** on your page, fill in your Brain's name, your colour, what most of the work is and what
-   never goes into an AI. If we prepared a Brain for you, add it under **Prepared Brain**.
+## Step 2: Your licence
+
+Open the address, paste your licence, type your name and email, and press **Continue**.
+
+## Step 3: Set up the Second Brain app
+
+On your page, press **Your own way in**. Under **Set up the Second Brain app**, copy the command for your computer,
+paste it into Terminal or PowerShell and press Enter. It makes a **Second Brain** folder in your Documents. Then open
+Claude (the **Code** tab) or Codex in that folder and type **/second-brain**. From then on you work there.
+
+## Step 4: Your company
+
+Under **Company setup** on your page, fill in your Brain's name, your colour, what most of the work is and what never
+goes into an AI. If we prepared a Brain for you, add it under **Prepared Brain**.
+
+## Every day
+
+After your computer restarts, open Terminal (Mac) or PowerShell (Windows) and run this. Your records are in the
+folder's `data` folder, so nothing is lost between starts.
+
+Mac: `cd ~/second-brain-connector && node start.mjs`
+
+Windows: `cd $HOME\second-brain-connector; node start.mjs`
 
 ## What it does here, and what needs a host
 
@@ -50,8 +64,6 @@ ChatGPT on the web need a connector online.
 
 - **Updates:** your page shows each new version, and **Install now** installs it.
 - **Backup:** press **Download the workspace** now and then, and keep the file as private as the licence.
-- **Another port:** if it says port 8080 is in use, start it once with another, such as `PORT=8090 node start.mjs`
-  (in PowerShell: `$env:PORT=8090; node start.mjs`). It keeps that port from then on.
 
 ## Move to a host
 
@@ -64,3 +76,12 @@ ChatGPT on the web need a connector online.
 
 Your Brain, the company Brain and your company's setup are there. You can now invite people, turn email on and add
 Second Brain to Claude or ChatGPT.
+
+## If something goes wrong
+
+- **Your AI says it can't download or run the program.** That is expected: paste the command from Step 1 into
+  Terminal or PowerShell yourself.
+- **`node` is not found, or the version is below 22.13.** Install Node from [nodejs.org](https://nodejs.org), open a
+  new Terminal or PowerShell window and run the command again.
+- **It says port 8080 is in use.** Start it once with another port: `PORT=8090 node start.mjs` (in PowerShell:
+  `$env:PORT=8090; node start.mjs`). It keeps that port from then on.
