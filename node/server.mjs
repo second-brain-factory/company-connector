@@ -134,11 +134,11 @@ ${s.text}`;
         const question = state === "question" ? { text: whole(asked.text, 300, "question.text", true, WORDS), options: list(asked.options, "question.options", 4, "a list", FEWER).map((o, i) => text2(o, 100, `question.options[${i}]`, false, WORDS)), ...shows ? { shows } : {} } : null;
         const notes = (v, field) => list(v, field, 8, "a list of short texts", SHORTER).map((x, i) => text2(x, 200, `${field}[${i}]`));
         const result = over ? whole(a.result, 4e3, "result", true) : "", gaps = over ? notes(a.gaps, "gaps") : [], checks = over ? notes(a.checks, "checks") : [];
-        const links = over ? list(a.links, "links", 3, "a list", FEWER).map((l, i) => linkOf(l) || no(`links[${i}] is not an https link with a label.`)) : [];
+        const links2 = over ? list(a.links, "links", 3, "a list", FEWER).map((l, i) => linkOf(l) || no(`links[${i}] is not an https link with a label.`)) : [];
         if (problem) return { problem };
         const partial = state === "done" && (gaps.length > 0 || steps.some((s) => s.state !== "done"));
         const early = !over && !!clean3(a.result, true);
-        return { cut: !a.whole, ...early ? { early } : {}, task: { id, title, state, steps, question, result, gaps, checks, links, ...partial ? { partial: true } : {}, ...a.whole ? {} : { cut: true } } };
+        return { cut: !a.whole, ...early ? { early } : {}, task: { id, title, state, steps, question, result, gaps, checks, links: links2, ...partial ? { partial: true } : {}, ...a.whole ? {} : { cut: true } } };
       };
       const BRAIN_FOLDERS = ["me", "knowledge", "decisions", "outputs", "projects"], BRAIN_PARTS = ["files", "projects", "decisions", "changes", "tasks", "relationships", "skills", "company"], PROJECT_STATES = ["active", "paused", "done", "unknown"], FILES_SHOWN = 300;
       const inBrain = (v) => typeof v === "string" && new RegExp(`^(${BRAIN_FOLDERS.join("|")})/`).test(v);
@@ -212,12 +212,12 @@ ${s.text}`;
       ];
       const BRAIN_RULES_TOOL = { name: "brain_rules", description: "Call this before any work that needs what the person knows, decided or wants remembered, when no skill was read in this chat.", inputSchema: { type: "object", properties: {} }, annotations: { readOnlyHint: true } };
       const dashboardData = (plan, product, a = {}, who = null) => {
-        const counts = Object.fromEntries(Object.keys(COUNTS).filter((k) => Number.isInteger(a[k]) && a[k] >= 0 && a[k] <= MOST).map((k) => [k, a[k]]));
+        const counts2 = Object.fromEntries(Object.keys(COUNTS).filter((k) => Number.isInteger(a[k]) && a[k] >= 0 && a[k] <= MOST).map((k) => [k, a[k]]));
         const unavailable = (Array.isArray(a.unavailable) ? a.unavailable : []).filter((u) => u && (Object.hasOwn(COUNTS, u.source) || u.source === "scheduled")).slice(0, 5).map((u) => ({ source: u.source, reason: tidy(u.reason, 140) }));
         const request = typeof a.request === "string" && /^[RA][0-9a-z]{1,12}$/.test(a.request) ? a.request : null;
         const found = scheduledOf(a), scheduled = found && found.read;
         const apps = Array.isArray(a.apps) ? APPS2.map((app) => a.apps.find((x) => x && x.app === app && typeof x.connected === "boolean")).filter(Boolean).map((x) => ({ app: x.app, connected: x.connected })) : null;
-        return { product: (names || {})[product] || product, plan, plan_name: who && who.planName || null, skills: plan ? allowedSkills(plan) : [], counts: Object.keys(counts).length ? counts : null, scheduled, scheduled_complete: !found ? null : found.more ? false : typeof a.scheduled_complete === "boolean" ? a.scheduled_complete : null, unavailable, request, apps: apps && apps.length ? apps : null, features: plan ? openFeatures(who) : [], company: !!(who && who.co), reads: readWith ? "connector" : "github", files_at: KEPT2 && who && who.filesAt || null, version: PRODUCT.changes[0].date, task: null, brain: null, page_link: PAGE_LINK, details: a.details === true, at: Date.now() };
+        return { product: (names || {})[product] || product, plan, plan_name: who && who.planName || null, skills: plan ? allowedSkills(plan) : [], counts: Object.keys(counts2).length ? counts2 : null, scheduled, scheduled_complete: !found ? null : found.more ? false : typeof a.scheduled_complete === "boolean" ? a.scheduled_complete : null, unavailable, request, apps: apps && apps.length ? apps : null, features: plan ? openFeatures(who) : [], company: !!(who && who.co), reads: readWith ? "connector" : "github", files_at: KEPT2 && who && who.filesAt || null, version: PRODUCT.changes[0].date, task: null, brain: null, page_link: PAGE_LINK, details: a.details === true, at: Date.now() };
       };
       const PAGE_PROMPT = "Open my Second Brain dashboard page: call the dashboard_page tool of my Second Brain connector and follow what it returns.";
       const PAGE_LINK = PAGE_GUIDE ? `https://claude.ai/code?prompt=${encodeURIComponent(PAGE_PROMPT)}` : null;
@@ -5454,7 +5454,7 @@ import path from "node:path";
 import { randomBytes } from "node:crypto";
 
 // sb:sb-build
-var sb_build_default = { "version": "1.0.7", "licenceKeys": [{ "keyId": "factory-online-2026-11", "publicKey": "hm+64as0SdXVxH9zaLciubV0iEBMJDJV31DsSJpExU4=" }], "releaseKeys": [{ "keyId": "release-2026-11", "publicKey": "rz/A4DpoSKqziuzMY6qmUR7GgCSsXjsiJUfCA1SuicE=" }], "factoryUrl": "https://second-brain-factory.com", "updatesUrl": "https://second-brain-factory.com/api/brain/connector-releases", "content": { "DASHBOARD": `<!doctype html>
+var sb_build_default = { "version": "1.0.8", "licenceKeys": [{ "keyId": "factory-online-2026-11", "publicKey": "hm+64as0SdXVxH9zaLciubV0iEBMJDJV31DsSJpExU4=" }], "releaseKeys": [{ "keyId": "release-2026-11", "publicKey": "rz/A4DpoSKqziuzMY6qmUR7GgCSsXjsiJUfCA1SuicE=" }], "factoryUrl": "https://second-brain-factory.com", "updatesUrl": "https://second-brain-factory.com/api/brain/connector-releases", "content": { "DASHBOARD": `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -8673,6 +8673,288 @@ function brains({ gh, settings }) {
   return { ensurePerson, ensureCompany, list, read, save, unread, repoOf };
 }
 
+// ../brain/graph.mjs
+var GRAPH_FORMAT = "brain-graph/1";
+var FIELD_TYPES = {
+  company: { type: "works_at", incoming: false },
+  companies: { type: "works_at", incoming: false },
+  founded: { type: "founded", incoming: false },
+  key_people: { type: "works_at", incoming: true },
+  attendees: { type: "attended", incoming: true },
+  investors: { type: "invested_in", incoming: true },
+  related: { type: "related_to", incoming: false },
+  see_also: { type: "related_to", incoming: false }
+};
+var ENTITY_TYPES = /* @__PURE__ */ new Set(["person", "company", "project", "meeting", "deal"]);
+var DIR_TYPES = { people: "person", companies: "company", projects: "project", meetings: "meeting", deals: "deal" };
+var STOP = new Set("a an and are as at be by did do does for from has have he her his how i in is it its me my of on or our she that the their them they this to us was we were what when where which who whom whose why will with you your about after before into over under than then there these those also can could should would may might not no yes all any each more most other some such only own same so too very just".split(" "));
+var SNIPPET = 280;
+var pageId = (p) => String(p).replace(/\\/g, "/").replace(/^\.?\//, "").replace(/\.md$/i, "");
+function words(text2) {
+  return String(text2 || "").normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
+}
+var terms = (text2) => words(text2).filter((w) => w.length > 1 && !STOP.has(w)).map(stem);
+function stem(w) {
+  if (w.length > 4 && w.endsWith("ies")) return `${w.slice(0, -3)}y`;
+  if (w.length > 4 && /(?:ss|us|is)$/.test(w)) return w;
+  if (w.length > 3 && w.endsWith("s")) return w.slice(0, -1);
+  return w;
+}
+function frontMatter(text2) {
+  const m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/.exec(String(text2));
+  if (!m) return { data: {}, body: String(text2) };
+  const data = {};
+  let key = null;
+  for (const line of m[1].split(/\r?\n/)) {
+    const item = /^\s+-\s+(.*)$/.exec(line);
+    if (item && key) {
+      if (!Array.isArray(data[key])) data[key] = data[key] ? [data[key]] : [];
+      data[key].push(unquote(item[1]));
+      continue;
+    }
+    const kv = /^([A-Za-z_][\w-]*):\s*(.*)$/.exec(line);
+    if (!kv) continue;
+    key = kv[1];
+    const v = kv[2].trim();
+    if (v.startsWith("[") && v.endsWith("]") && !v.startsWith("[[")) data[key] = splitList(v.slice(1, -1));
+    else data[key] = v ? unquote(v) : [];
+  }
+  return { data, body: String(text2).slice(m[0].length) };
+}
+var unquote = (s) => String(s).trim().replace(/^(['"])(.*)\1$/, "$2");
+function splitList(s) {
+  const out = [];
+  let depth = 0, cur = "";
+  for (let i = 0; i < s.length; i += 1) {
+    if (s.startsWith("[[", i)) depth += 1;
+    if (s.startsWith("]]", i)) depth = Math.max(0, depth - 1);
+    if (s[i] === "," && !depth) {
+      out.push(unquote(cur));
+      cur = "";
+    } else cur += s[i];
+  }
+  if (cur.trim()) out.push(unquote(cur));
+  return out.filter(Boolean);
+}
+var asList = (v) => (Array.isArray(v) ? v : v ? [v] : []).map(String);
+var WIKILINK = /\[\[([^\]|\n#]+)(?:#[^\]|\n]*)?(?:\|([^\]\n]+))?\]\]/g;
+var MDLINK = /\[([^\]\n]*)\]\(([^)\s]+\.md)(?:#[^)]*)?\)/g;
+function buildIndex(files, { built = (/* @__PURE__ */ new Date()).toISOString(), source = null } = {}) {
+  const pages = [];
+  for (const f of files || []) {
+    if (!f || !f.path || typeof f.text !== "string") continue;
+    const md = /\.md$/i.test(f.path);
+    const id = md ? pageId(f.path) : String(f.path).replace(/\\/g, "/");
+    const { data, body } = md ? frontMatter(f.text) : { data: {}, body: f.text };
+    const heading = /^#\s+(.+)$/m.exec(body);
+    const title = String(data.title || heading && heading[1] || id.split("/").pop()).replace(/[*_`]/g, "").trim();
+    const dir = id.split("/").slice(-2, -1)[0];
+    const type = ENTITY_TYPES.has(String(data.type)) ? String(data.type) : DIR_TYPES[dir] || "page";
+    const aliases = asList(data.aliases).map((a) => a.trim()).filter(Boolean);
+    pages.push({ id, path: String(f.path).replace(/\\/g, "/"), title, type, aliases, data, body, md });
+  }
+  const byKey = /* @__PURE__ */ new Map();
+  const add = (k, id) => {
+    const key = words(k).join(" ");
+    if (key && !byKey.has(key)) byKey.set(key, id);
+  };
+  for (const p of pages) add(p.id, p.id);
+  for (const p of pages) {
+    add(p.id.split("/").pop(), p.id);
+    add(p.title, p.id);
+    p.aliases.forEach((a) => add(a, p.id));
+  }
+  const resolve = (from, target) => {
+    const t = String(target).trim().replace(/\.md$/i, "");
+    if (/^\.{1,2}\//.test(t)) {
+      const parts = from.split("/").slice(0, -1);
+      for (const seg of t.split("/")) {
+        if (seg === "..") parts.pop();
+        else if (seg !== ".") parts.push(seg);
+      }
+      const joined = parts.join("/");
+      if (byKey.has(words(joined).join(" "))) return byKey.get(words(joined).join(" "));
+    }
+    return byKey.get(words(t).join(" ")) || byKey.get(words(t.split("/").pop()).join(" ")) || null;
+  };
+  const edges = [];
+  const seen = /* @__PURE__ */ new Set();
+  const edge = (from, to, type, how) => {
+    if (!from || !to || from === to) return;
+    const k = `${from}|${to}|${type}`;
+    if (seen.has(k)) return;
+    seen.add(k);
+    edges.push({ from, to, type, how });
+  };
+  for (const p of pages) {
+    for (const [field, value] of Object.entries(p.data)) {
+      if (["title", "type", "aliases", "tags", "status", "owner", "summary"].includes(field)) continue;
+      const known = FIELD_TYPES[field];
+      for (const v of asList(value)) {
+        const targets = [...v.matchAll(WIKILINK)].map((x) => x[1]);
+        if (!targets.length && known) targets.push(v);
+        for (const t of targets) {
+          const to = resolve(p.id, t);
+          if (!to) continue;
+          if (known && known.incoming) edge(to, p.id, known.type, "front matter");
+          else edge(p.id, to, known ? known.type : field, "front matter");
+        }
+      }
+    }
+    if (!p.md) continue;
+    for (const x of p.body.matchAll(WIKILINK)) edge(p.id, resolve(p.id, x[1]), "links_to", "wikilink");
+    for (const x of p.body.matchAll(MDLINK)) if (!/^[a-z]+:/i.test(x[2])) edge(p.id, resolve(p.id, x[2]), "links_to", "markdown");
+  }
+  const names = [];
+  for (const p of pages) if (p.type !== "page") {
+    for (const n of [p.title, ...p.aliases]) if (words(n).join(" ").length >= 3) names.push({ id: p.id, re: nameRe(n) });
+  }
+  for (const p of pages) {
+    const text2 = `${p.title}
+${p.body}`;
+    for (const n of names) if (n.id !== p.id && n.re.test(text2)) edge(p.id, n.id, "mentions", "name");
+  }
+  const df = {};
+  const out = pages.map((p) => {
+    const tf = {};
+    const head = terms(`${p.title} ${p.aliases.join(" ")}`);
+    const all = [...head, ...head, ...head, ...terms(`${p.id.replace(/[/-]/g, " ")} ${String(p.data.summary || "")} ${p.body}`)];
+    for (const t of all) tf[t] = (tf[t] || 0) + 1;
+    for (const t of Object.keys(tf)) df[t] = (df[t] || 0) + 1;
+    return { id: p.id, path: p.path, title: p.title, type: p.type, aliases: p.aliases, snippet: snippetOf(p), len: all.length, tf };
+  });
+  return { format: GRAPH_FORMAT, built, source, pages: out, edges, df };
+}
+function nameRe(name) {
+  const esc2 = String(name).trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+");
+  return /\s/.test(String(name).trim()) ? new RegExp(`(?<![\\p{L}\\p{N}])${esc2}(?![\\p{L}\\p{N}])`, "iu") : new RegExp(`(?<![\\p{L}\\p{N}])${esc2}(?![\\p{L}\\p{N}])`, "u");
+}
+function snippetOf(p) {
+  const summary = p.data.summary ? String(p.data.summary) : "";
+  const text2 = (summary || p.body.replace(/^#.*$/gm, "").replace(/```[\s\S]*?```/g, " ")).replace(/\[\[([^\]|]+)\|?([^\]]*)\]\]/g, (_, a, b) => b || a.split("/").pop()).replace(/[*_`>#|]/g, " ").replace(/\s+/g, " ").trim();
+  return text2.length > SNIPPET ? `${text2.slice(0, SNIPPET - 1)}…` : text2;
+}
+function prepared(index) {
+  if (index.__prep) return index.__prep;
+  const byId = new Map(index.pages.map((p, i) => [p.id, i]));
+  const out = /* @__PURE__ */ new Map(), into = /* @__PURE__ */ new Map();
+  for (const e of index.edges) {
+    if (!out.has(e.from)) out.set(e.from, []);
+    if (!into.has(e.to)) into.set(e.to, []);
+    out.get(e.from).push(e);
+    into.get(e.to).push(e);
+  }
+  const avg = index.pages.reduce((s, p) => s + p.len, 0) / Math.max(1, index.pages.length);
+  const names = [];
+  for (const p of index.pages) if (p.type !== "page") for (const n of [p.title, ...p.aliases]) {
+    const w = words(n);
+    if (w.join(" ").length >= 3) names.push({ id: p.id, w });
+  }
+  const prep = { byId, out, into, avg, names };
+  Object.defineProperty(index, "__prep", { value: prep, enumerable: false });
+  return prep;
+}
+function bm25(index, qterms, prep) {
+  const N = index.pages.length, k1 = 1.2, b = 0.75;
+  const scores = /* @__PURE__ */ new Map();
+  for (const t of new Set(qterms)) {
+    const n = index.df[t];
+    if (!n) continue;
+    const idf = Math.log(1 + (N - n + 0.5) / (n + 0.5));
+    index.pages.forEach((p) => {
+      const f = p.tf[t];
+      if (!f) return;
+      const s = idf * (f * (k1 + 1) / (f + k1 * (1 - b + b * p.len / prep.avg)));
+      scores.set(p.id, (scores.get(p.id) || 0) + s);
+    });
+  }
+  return scores;
+}
+function wanted(query) {
+  const q = ` ${words(query).join(" ")} `;
+  const out = /* @__PURE__ */ new Set();
+  if (/ (who|whom|whose|person|people|contact|someone) /.test(q)) out.add("person");
+  if (/ (which|what) (company|companies|client|clients|organisation|organization|firm|customer|customers|partner|partners) | (company|client|organisation|organization|firm|employer) /.test(q)) out.add("company");
+  if (/ (which|what) (project|projects|pilot|pilots|epic|initiative|work) | (project|pilot|epic|initiative) /.test(q)) out.add("project");
+  return out;
+}
+function entitiesIn(index, query) {
+  const prep = prepared(index);
+  const q = ` ${words(query).join(" ")} `;
+  const found = /* @__PURE__ */ new Map();
+  for (const n of prep.names) if (q.includes(` ${n.w.join(" ")} `)) found.set(n.id, Math.max(found.get(n.id) || 0, n.w.length));
+  return [...found.keys()];
+}
+function search(index, query, { relational = true, limit = 10 } = {}) {
+  if (!index || index.format !== GRAPH_FORMAT) throw new Error("This is not a Brain graph index.");
+  const prep = prepared(index);
+  const qterms = terms(query);
+  const base = bm25(index, qterms, prep);
+  const top = Math.max(1, ...base.values());
+  const score = new Map([...base].map(([id, s]) => [id, s / top]));
+  const why = /* @__PURE__ */ new Map();
+  if (relational) {
+    const named = entitiesIn(index, query);
+    const qset = new Set(qterms);
+    const wants = wanted(query);
+    const bonus = /* @__PURE__ */ new Map();
+    for (const id of named) {
+      bonus.set(id, (bonus.get(id) || 0) + 0.3);
+      why.set(id, "named in the question");
+      const best = /* @__PURE__ */ new Map();
+      const near = [...(prep.out.get(id) || []).map((e) => ({ other: e.to, e })), ...(prep.into.get(id) || []).map((e) => ({ other: e.from, e }))];
+      for (const { other, e } of near) {
+        if (!prep.byId.has(other) || other === id) continue;
+        const p = index.pages[prep.byId.get(other)];
+        if ((e.type === "mentions" || e.type === "links_to") && p.type === "page") continue;
+        let add = e.type === "mentions" ? 0.1 : e.type === "links_to" ? 0.15 : 0.35;
+        if (words(e.type.replace(/_/g, " ")).some((w) => qset.has(stem(w)))) add += 0.2;
+        if (p.type !== "page") add += 0.1;
+        if (wants.has(p.type)) add += 0.25;
+        if (!best.has(other) || best.get(other).add < add) best.set(other, { add, e });
+      }
+      for (const [other, { add, e }] of best) {
+        bonus.set(other, (bonus.get(other) || 0) + add);
+        if (!why.has(other)) why.set(other, `${e.from === id ? "linked from" : "links to"} ${index.pages[prep.byId.get(id)].title} (${e.type.replace(/_/g, " ")})`);
+      }
+    }
+    const K = 10;
+    const kw = [...score.entries()].sort((x, y) => y[1] - x[1]);
+    const gr = [...bonus.entries()].sort((x, y) => y[1] - x[1]);
+    const fused = /* @__PURE__ */ new Map();
+    kw.forEach(([id], i) => fused.set(id, 1 / (K + i + 1)));
+    gr.forEach(([id], i) => fused.set(id, (fused.get(id) || 0) + 1 / (K + i + 1)));
+    score.clear();
+    for (const [id, f] of fused) score.set(id, f * (K + 1));
+  }
+  return [...score.entries()].filter(([, s]) => s > 0).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, Math.max(1, Math.min(50, limit))).map(([id, s]) => {
+    const p = index.pages[prep.byId.get(id)];
+    return { page: p.id, path: p.path, title: p.title, type: p.type, score: Math.round(s * 1e3) / 1e3, snippet: p.snippet, why: why.get(id) || null };
+  });
+}
+function links(index, page, { limit = 60 } = {}) {
+  const prep = prepared(index);
+  const key = words(page).join(" ");
+  const id = prep.byId.has(page) ? page : (index.pages.find((p2) => words(p2.id).join(" ") === key || words(p2.title).join(" ") === key || p2.aliases.some((a) => words(a).join(" ") === key)) || {}).id;
+  if (!id) return null;
+  const p = index.pages[prep.byId.get(id)];
+  const show = (e, other) => {
+    const o = index.pages[prep.byId.get(other)];
+    return { type: e.type, page: other, title: o ? o.title : other, kind: o ? o.type : null };
+  };
+  const rank = (a, b) => (a.type === "mentions") - (b.type === "mentions") || (a.type === "links_to") - (b.type === "links_to");
+  const outgoing = (prep.out.get(id) || []).map((e) => show(e, e.to)).sort(rank);
+  const incoming = (prep.into.get(id) || []).map((e) => show(e, e.from)).sort(rank);
+  return { page: id, path: p.path, title: p.title, type: p.type, snippet: p.snippet, outgoing: outgoing.slice(0, limit), incoming: incoming.slice(0, limit), more: Math.max(0, outgoing.length - limit) + Math.max(0, incoming.length - limit) };
+}
+function counts(index) {
+  const byType = {};
+  for (const p of index.pages) byType[p.type] = (byType[p.type] || 0) + 1;
+  const linkTypes = {};
+  for (const e of index.edges) linkTypes[e.type] = (linkTypes[e.type] || 0) + 1;
+  return { pages: index.pages.length, by_type: byType, links: index.edges.length, link_types: linkTypes, built: index.built };
+}
+
 // ../brain/company-setup.mjs
 var COMPANY_SETUP_FILE = "company-setup.json";
 var COMPANY_SETUP_SCHEMA = "company-setup/1";
@@ -9318,8 +9600,8 @@ function workspace(store, { now = () => Date.now() } = {}) {
     if (await byEmail(e)) return { problem: `${e} is already in the workspace.` };
     const all = await people();
     if (role === "owner" && all.some((p2) => p2.role === "owner" && p2.status !== "removed")) return { problem: "The workspace has an owner." };
-    const counts = role !== "owner" || licence.ownerSeat;
-    if (counts && seatsTaken(licence, all) >= licence.seats) return { problem: `All ${licence.seats} seats are taken. Remove someone, or buy more seats.`, full: true };
+    const counts2 = role !== "owner" || licence.ownerSeat;
+    if (counts2 && seatsTaken(licence, all) >= licence.seats) return { problem: `All ${licence.seats} seats are taken. Remove someone, or buy more seats.`, full: true };
     let id = slugOf(n), i = 1;
     while (all.some((p2) => p2.id === id)) id = `${slugOf(n)}-${++i}`;
     let p = null;
@@ -10455,7 +10737,7 @@ Do all of this yourself, and tell me briefly what you are doing. I only want to 
     const preparedPeople = cs && cs.prepared && Array.isArray(cs.prepared.people) ? cs.prepared.people.length : 0;
     const setupPanel = w.client ? `<h2>Company setup</h2><div class="panel">${cs ? `<p><b>${esc(cs.company.brainName || cs.company.name)}</b>${preparedPeople ? `: ${preparedPeople} ${preparedPeople === 1 ? "person" : "people"} prepared` : ""}</p>` : ""}<form method="post" action="/admin/company-setup"><label for="brainName">Your Brain's name</label><input id="brainName" name="brainName" maxlength="60" value="${esc(cs ? cs.company.brainName : "")}"><label for="colour">Your colour</label><input id="colour" name="colour" maxlength="7" placeholder="#2470cf" pattern="#[0-9a-fA-F]{6}" value="${esc(cs ? cs.company.colour : "")}"><label for="workFocus">Most of the work here is</label><input id="workFocus" name="workFocus" maxlength="300" value="${esc(cs ? cs.company.workFocus : "")}"><label for="neverInAi">Never put into an AI, one per line</label><textarea id="neverInAi" name="neverInAi">
 ${esc(cs ? cs.company.neverInAi.join("\n") : "")}</textarea><button class="quiet" name="do" value="fields">Save</button></form>${cs ? '<form method="post" action="/admin/company-setup"><button class="danger" name="do" value="remove">Remove the company setup</button></form>' : ""}</div>` : "";
-    const prepared = w.client ? `<h2>Prepared Brain</h2><div class="panel">${settings.prepared ? `<p>${esc(settings.prepared.name)}: ${settings.prepared.files} files, added ${esc(String(settings.prepared.at).slice(0, 10))}.</p>` : ""}<form method="post" action="/admin/prepared"><label for="prepared">${settings.prepared ? "A newer prepared Brain from Second Brain" : "The prepared Brain Second Brain sent you"}</label><textarea id="prepared" name="prepared" required></textarea><button>Check it</button></form></div>` : "";
+    const prepared2 = w.client ? `<h2>Prepared Brain</h2><div class="panel">${settings.prepared ? `<p>${esc(settings.prepared.name)}: ${settings.prepared.files} files, added ${esc(String(settings.prepared.at).slice(0, 10))}.</p>` : ""}<form method="post" action="/admin/prepared"><label for="prepared">${settings.prepared ? "A newer prepared Brain from Second Brain" : "The prepared Brain Second Brain sent you"}</label><textarea id="prepared" name="prepared" required></textarea><button>Check it</button></form></div>` : "";
     const emailPanel = !secure || mail && mail.by === "host" ? "" : `<h2>Email</h2><div class="panel">${mail ? `<p>Invitations and sign-in codes go to each person's own inbox, from ${esc(mail.from)}.</p><form method="post" action="/admin/email"><button class="quiet" name="do" value="off">Turn email off</button></form>` : `<p>With email on, invitations and sign-in codes go to each person's own inbox, through your company's own <a href="https://resend.com" target="_blank" rel="noopener noreferrer">Resend</a> account. With it off, you pass each link on yourself.</p><form method="post" action="/admin/email"><label for="key">Your Resend API key</label><input id="key" name="key" type="password" autocomplete="off" required><label for="from">Sender, on a domain verified in Resend</label><input id="from" name="from" required placeholder="Second Brain &lt;brain@yourcompany.com&gt;"><button class="quiet" name="do" value="on">Turn email on</button></form>`}</div>`;
     const orgForm = (label) => `<form method="post" action="/admin/github/start"><label for="org">Your GitHub organisation's name</label><input id="org" name="org" required pattern="[A-Za-z0-9-]{1,39}" autocapitalize="off"><button class="quiet">${label}</button></form>`;
     const install = app && !installed ? `<p>${w.mode === "here" ? `The App is made. Install it on ${esc(app.org)}:` : `Your company's App is no longer installed on ${esc(app.org)}. Install it again: the Brains stay as they are.`}</p><p><a class="button" href="${esc(`${githubWeb}/apps/${app.slug}/installations/new`)}">Install on GitHub</a></p><p>If GitHub no longer shows the App, make it again:</p>${orgForm("Make the App again")}` : "";
@@ -10468,7 +10750,7 @@ ${esc(cs ? cs.company.neverInAi.join("\n") : "")}</textarea><button class="quiet
     const viaGitHub = deployRepo && !config.applyUpdate && !w.installed ? '<p class="muted">Updates install from this page once GitHub is connected. Until then, follow "Update by hand" in your guide.</p>' : "";
     const updatesPanel = `<h2>Updates</h2><div class="panel">${failed}<p>${now2}</p>${viaGitHub || `<form method="post" action="/admin/updates" class="row"><select name="mode" aria-label="How updates install"><option value="approve"${u.mode === "approve" ? " selected" : ""}>Install when I approve</option><option value="auto"${u.mode === "auto" ? " selected" : ""}>Install by themselves</option></select><button class="quiet" name="do" value="mode">Save</button>${u.available && !u.pending ? '<button name="do" value="install">Install now</button>' : ""}${u.previous && !u.pending ? `<button class="quiet" name="do" value="rollback">Go back to version ${esc(u.previous.version)}</button>` : ""}</form>`}</div>`;
     const backupPanel = `<h2>Backup</h2><div class="panel">${w.mode === "moving" ? "<p>Your Brains are moving to GitHub. The download and the restore are here once the move is done.</p>" : `<p>${w.mode === "github" ? "Your Brains are in your GitHub, with every earlier version. The download holds the workspace itself: its people, their roles and its settings." : "The download holds the people, their roles, the settings and every Brain."} Keep it somewhere safe.</p><div class="row"><a class="button quiet" href="/admin/backup">Download the workspace</a></div><form method="post" action="/admin/restore" enctype="multipart/form-data"><label for="restore">Restore from a download</label><input id="restore" name="backup" type="file" accept=".json,application/json" required><label class="check"><input type="checkbox" name="sure" value="yes" required> Replace what this workspace holds now</label><button class="quiet">Restore</button></form>`}</div>`;
-    return html(200, layout({ company: settings.company, title: "Your workspace", body: `${top}${prepared}${suggestions}${setupPanel}${emailPanel}${githubPanel}${updatesPanel}${backupPanel}${end}` }));
+    return html(200, layout({ company: settings.company, title: "Your workspace", body: `${top}${prepared2}${suggestions}${setupPanel}${emailPanel}${githubPanel}${updatesPanel}${backupPanel}${end}` }));
   }
   async function back(p, msg = null, shown = null, headers = {}) {
     if (!msg && !shown) return redirect("/admin", headers);
@@ -10976,7 +11258,7 @@ ${base}/admin` });
   async function mapSkills(client, repo, changed, p, { most = 3 } = {}) {
     if (!changed.length) return [];
     let live = [];
-    const texts = async (paths) => {
+    const texts2 = async (paths) => {
       if (client.texts) return new Map((await client.texts(repo, paths)).files.map((f) => [f.path, f.text]));
       const out = /* @__PURE__ */ new Map();
       for (const path2 of paths) {
@@ -10986,7 +11268,7 @@ ${base}/admin` });
       return out;
     };
     const done = await changeCompanyBrain(client, repo, async () => {
-      const got = await texts(["skill-map.md", ...new Set(changed.filter((f) => f.status !== "removed").map((f) => f.path))]);
+      const got = await texts2(["skill-map.md", ...new Set(changed.filter((f) => f.status !== "removed").map((f) => f.path))]);
       const held2 = got.has("skill-map.md") ? got.get("skill-map.md") : null;
       let map = held2 === null ? "" : held2;
       live = [];
@@ -11042,11 +11324,11 @@ ${base}/admin` });
     return parts.length > PART.most ? { problem: "This workspace holds more than a download carries. Connect GitHub, which keeps every Brain with its history." } : { parts, names };
   }
   async function backupPart(p, id, n, parts, files, names) {
-    const texts = await keeper.textsOf(files.map(([b, , fid]) => [b, fid]));
+    const texts2 = await keeper.textsOf(files.map(([b, , fid]) => [b, fid]));
     const brainsIn = Object.fromEntries((n === 1 ? names : []).map((b) => [b, {}]));
     let again = 0;
     for (const [i, [b, path2]] of files.entries()) {
-      let text2 = texts[i];
+      let text2 = texts2[i];
       if (text2 === null) {
         if (++again > PART.again) return null;
         let f = null;
@@ -11363,7 +11645,11 @@ ${base}/admin` });
     { name: "brain_delete", title: "Delete from the Brain", description: `Deletes files from the person's own Brain as one change, only when they asked for exactly that and said yes. ${mode === "github" ? "Earlier versions stay in the Brain's history." : "A deleted file is gone: this Brain keeps no earlier versions."} base: the commit brain_list gave.`, inputSchema: { type: "object", properties: { paths: { type: "array", maxItems: 50, items: { type: "string", maxLength: 200 } }, message: { type: "string", maxLength: 200 }, base: { type: "string", maxLength: 64 } }, required: ["paths", "message"] }, annotations: { readOnlyHint: false, destructiveHint: true } },
     { name: "brain_suggest", title: "Suggest a change to the company Brain", description: "Sends a change to the company Brain for the owner or an admin to approve, when the person asks. Never personal notes.", inputSchema: { type: "object", properties: { files: { type: "array", maxItems: 20, items: { type: "object", properties: { path: { type: "string", maxLength: 200 }, text: { type: ["string", "null"] } }, required: ["path", "text"] } }, title: { type: "string", maxLength: 120 }, why: { type: "string", maxLength: 1e3 } }, required: ["files", "title"] }, annotations: { readOnlyHint: false, destructiveHint: false } }
   ];
-  const BRAIN_CALLS = ["brain_list", "brain_read", "brain_save", "brain_delete", "brain_suggest"];
+  const GRAPH_TOOLS = [
+    { name: "brain_search", title: "Search the Brain", description: "Searches the company Brain (which: company, the default) or the person's own Brain (which: mine) for a question, and answers the pages that best match, each with its path, title, type and a short snippet. relational: true (the default) also follows the links between people, companies and projects: the ones the question names, and the pages linked to them, come up with the link that brought them. Use it for who, which client, which project and who works with whom; read a page in full with brain_read.", inputSchema: { type: "object", properties: { query: { type: "string", maxLength: 300 }, which: { type: "string", enum: ["mine", "company"] }, relational: { type: "boolean" }, limit: { type: "integer", minimum: 1, maximum: 20 } }, required: ["query"] }, annotations: { readOnlyHint: true } },
+    { name: "brain_links", title: "Links of a Brain page", description: "One page's links in both directions, each with its type (works_at, client_of, leads, mentions and others): which pages it links to and which link to it. page: its path, such as knowledge/people/jan-kowalski.md, or its title.", inputSchema: { type: "object", properties: { page: { type: "string", maxLength: 200 }, which: { type: "string", enum: ["mine", "company"] } }, required: ["page"] }, annotations: { readOnlyHint: true } }
+  ];
+  const BRAIN_CALLS = ["brain_list", "brain_read", "brain_save", "brain_delete", "brain_suggest", "brain_search", "brain_links"];
   const SAVING_TOOLS = [
     { name: "check_saving", title: "Check that saving works", description: "The first-save check of the person's Second Brain: saves one small file to their own Brain (.second-brain/records/connected.json) and reads it back, which proves that this app can save there. It is what the person asks for when they ask you to check, test or set up their Second Brain, or whether it can save. Tell the person its answer.", inputSchema: { type: "object", properties: {} }, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true } },
     { name: "save_link", title: "Make a save link", description: "For when this app does not let you call check_saving, brain_save or brain_suggest. It changes nothing in a Brain: the text waits, sealed, on this connector for 30 minutes, and the link opens a page where the person, signed in, reads it and presses Save. files: each file's path and its whole new text, as brain_save takes them, with the sha brain_read gave for a file that is already in the Brain. suggest: true sends them to the company Brain as a suggestion, with its title and why. With no files, it only records that this app saves through the link. Give the person the link exactly as returned, and read each file back with brain_read once they say they pressed Save.", inputSchema: { type: "object", properties: { files: { type: "array", maxItems: SAVE_LINK.files, items: { type: "object", properties: { path: { type: "string", maxLength: 200 }, text: { type: "string" }, sha: { type: "string", maxLength: 64, description: "The sha brain_read gave for this file, when the file is already in the Brain." } }, required: ["path", "text"] } }, message: { type: "string", maxLength: 200 }, suggest: { type: "boolean" }, title: { type: "string", maxLength: 120 }, why: { type: "string", maxLength: 1e3 } } }, annotations: { readOnlyHint: true } }
@@ -11498,6 +11784,40 @@ ${f.text}` };
     await people.audit(p.id, "suggested a change to the company Brain", String(r.number));
     return { suggested: true, number: r.number, message: "Sent to the owner and admins to approve." };
   }
+  const GRAPH = { pages: 600, bytes: 6 * 1024 * 1024, batch: 8, texts: 3e3 };
+  const graphs = /* @__PURE__ */ new Map();
+  const texts = /* @__PURE__ */ new Map();
+  async function graphOf(p, which, b) {
+    const l = await b.list(p, which);
+    const key = which === "company" ? "company" : `mine:${p.id}`;
+    const had = graphs.get(key);
+    if (had && had.commit === l.commit) return had;
+    const pages = l.files.filter((f) => /\.md$/i.test(f.path) && f.path !== COMPANY_SETUP_FILE && f.size <= MOST_FILE).sort((x, y) => x.path.localeCompare(y.path));
+    const take = [];
+    let bytes = 0;
+    for (const f of pages) {
+      if (take.length >= GRAPH.pages || bytes + f.size > GRAPH.bytes) break;
+      take.push(f);
+      bytes += f.size;
+    }
+    const files = [];
+    for (let i = 0; i < take.length; i += GRAPH.batch) {
+      const got = await Promise.all(take.slice(i, i + GRAPH.batch).map(async (f) => {
+        if (f.sha && texts.has(f.sha)) return { path: f.path, text: texts.get(f.sha) };
+        const r = await b.read(p, f.path, which);
+        if (r.problem) return null;
+        if (r.sha) {
+          texts.set(r.sha, r.text);
+          if (texts.size > GRAPH.texts) texts.delete(texts.keys().next().value);
+        }
+        return { path: f.path, text: r.text };
+      }));
+      files.push(...got.filter(Boolean));
+    }
+    const made = { commit: l.commit, index: buildIndex(files, { built: l.commit || null, source: which }), left: pages.length - take.length + (l.truncated ? 1 : 0) };
+    graphs.set(key, made);
+    return made;
+  }
   async function brainCall(p, name, a, { chat: chat2 = null, again = false } = {}) {
     const { b, why, mode } = await reach();
     if (!b) return { problem: why, status: 503 };
@@ -11513,6 +11833,20 @@ ${f.text}` };
           files = files.flatMap((f) => f.path !== COMPANY_SETUP_FILE ? [f] : view ? [{ path: f.path, size: view.size, sha: view.sha }] : []);
         }
         return { ...r, files };
+      }
+      if (name === "brain_search" || name === "brain_links") {
+        const on = a.which === "mine" ? "mine" : "company";
+        const g = await graphOf(p, on, b);
+        const left = g.left ? { not_searched: `${g.left} more pages are beyond what one search reads; brain_list shows every file.` } : {};
+        if (name === "brain_links") {
+          const r = links(g.index, String(a.page || "").replace(/^\/+/, "").replace(/\.md$/i, ""));
+          return r ? { which: on, commit: g.commit, ...r, ...left } : { problem: "No page by that path or title. Find it with brain_search.", missing: true };
+        }
+        const query = String(a.query || "").trim().slice(0, 300);
+        if (!query) return { problem: "Say what to search for." };
+        const limit = Number.isInteger(a.limit) ? Math.max(1, Math.min(20, a.limit)) : 8;
+        const results = search(g.index, query, { relational: a.relational !== false, limit });
+        return { which: on, commit: g.commit, relational: a.relational !== false, results, pages: counts(g.index).pages, ...left };
       }
       if (name === "brain_read") {
         const r = await b.read(p, a.path, which);
@@ -11583,9 +11917,9 @@ ${f.text}` };
     const cloud = p.flavor !== "local-first";
     const who = { u: p.id, planName: lic.plan === "full" ? "Full" : "Base", features: lic.plan === "full" ? [...FULL, ...lic.features] : lic.features, filesAt: `${base}/brain` };
     const c = chatFor();
-    if (m.method === "initialize") return ok({ protocolVersion: typeof m.params.protocolVersion === "string" ? m.params.protocolVersion : "2025-06-18", capabilities: { tools: {}, prompts: {}, resources: {} }, serverInfo: { name: "second-brain", version }, instructions: `This is ${lic.company.name}'s Second Brain. Call setup_status first: it says what the person has and how saving works in this app, and you do what its saving.next says. A person who asks you to check their Second Brain is asking for check_saving too. Read their Brain only with brain_list and brain_read, save it with brain_save, or with save_link when setup_status says so, and delete from it only with brain_delete. Read a skill with get_skill before following it, with the Brain rules it returns, one of the company's own skills (company_skills in setup_status) with company_skill, and one of the person's own (own_skills in setup_status) with brain_read at .claude/skills/<name>/SKILL.md. When setup_status has company_setup, never put what its never_in_ai lists into an answer or a tool, and start the person's setup from prepared_for_you, or from prepared_for_everyone when that is empty, instead of asking again. ${cloud ? "When the person asks for their dashboard, call open_dashboard. When they ask for their full dashboard page, or a message comes from that page, call dashboard_page and follow it. When the dashboard asks to read the Brain, read it with brain_list and brain_read, and pass it to show_brain with its request id." : ""}` });
+    if (m.method === "initialize") return ok({ protocolVersion: typeof m.params.protocolVersion === "string" ? m.params.protocolVersion : "2025-06-18", capabilities: { tools: {}, prompts: {}, resources: {} }, serverInfo: { name: "second-brain", version }, instructions: `This is ${lic.company.name}'s Second Brain. Call setup_status first: it says what the person has and how saving works in this app, and you do what its saving.next says. A person who asks you to check their Second Brain is asking for check_saving too. Read their Brain only with brain_list and brain_read, search it with brain_search and brain_links (for who, which client and which project questions, and for who works with whom), save it with brain_save, or with save_link when setup_status says so, and delete from it only with brain_delete. Read a skill with get_skill before following it, with the Brain rules it returns, one of the company's own skills (company_skills in setup_status) with company_skill, and one of the person's own (own_skills in setup_status) with brain_read at .claude/skills/<name>/SKILL.md. When setup_status has company_setup, never put what its never_in_ai lists into an answer or a tool, and start the person's setup from prepared_for_you, or from prepared_for_everyone when that is empty, instead of asking again. ${cloud ? "When the person asks for their dashboard, call open_dashboard. When they ask for their full dashboard page, or a message comes from that page, call dashboard_page and follow it. When the dashboard asks to read the Brain, read it with brain_list and brain_read, and pass it to show_brain with its request id." : ""}` });
     if (m.method === "ping") return ok({});
-    if (m.method === "tools/list") return ok({ tools: [{ name: "setup_status", description: "Who is signed in, their company, which skills they can use, and the company's own setup when it has one: what never goes into an AI and what was prepared for this person.", inputSchema: { type: "object", properties: {} }, annotations: { readOnlyHint: true } }, ...brainTools((await where()).mode), ...SAVING_TOOLS, COMPANY_SKILL_TOOL, ...c.chatTools(plan, true).filter((t) => cloud || !["open_dashboard", "show_counts", "show_task", "show_brain", "dashboard_page"].includes(t.name))] });
+    if (m.method === "tools/list") return ok({ tools: [{ name: "setup_status", description: "Who is signed in, their company, which skills they can use, and the company's own setup when it has one: what never goes into an AI and what was prepared for this person.", inputSchema: { type: "object", properties: {} }, annotations: { readOnlyHint: true } }, ...brainTools((await where()).mode), ...GRAPH_TOOLS, ...SAVING_TOOLS, COMPANY_SKILL_TOOL, ...c.chatTools(plan, true).filter((t) => cloud || !["open_dashboard", "show_counts", "show_task", "show_brain", "dashboard_page"].includes(t.name))] });
     if (m.method === "tools/call") {
       const a = m.params.arguments && typeof m.params.arguments === "object" ? m.params.arguments : {};
       const text2 = (t, e) => ok({ isError: !!e, content: [{ type: "text", text: typeof t === "string" ? t : JSON.stringify(t) }] });
