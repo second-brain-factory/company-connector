@@ -5448,7 +5448,7 @@ var init_esm = __esm({
 });
 
 // sb:sb-build
-var sb_build_default = { "version": "1.0.9", "licenceKeys": [{ "keyId": "factory-online-2026-11", "publicKey": "hm+64as0SdXVxH9zaLciubV0iEBMJDJV31DsSJpExU4=" }], "releaseKeys": [{ "keyId": "release-2026-11", "publicKey": "rz/A4DpoSKqziuzMY6qmUR7GgCSsXjsiJUfCA1SuicE=" }], "factoryUrl": "https://second-brain-factory.com", "updatesUrl": "https://second-brain-factory.com/api/brain/connector-releases", "content": { "DASHBOARD": `<!doctype html>
+var sb_build_default = { "version": "1.0.10", "licenceKeys": [{ "keyId": "factory-online-2026-11", "publicKey": "hm+64as0SdXVxH9zaLciubV0iEBMJDJV31DsSJpExU4=" }], "releaseKeys": [{ "keyId": "release-2026-11", "publicKey": "rz/A4DpoSKqziuzMY6qmUR7GgCSsXjsiJUfCA1SuicE=" }], "factoryUrl": "https://second-brain-factory.com", "updatesUrl": "https://second-brain-factory.com/api/brain/connector-releases", "content": { "DASHBOARD": `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
