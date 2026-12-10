@@ -1,0 +1,37 @@
+{
+ "version": "1.0.11",
+ "released": "2026-12-10",
+ "notes": "Requests between colleagues: send a named colleague a review, a question, a blocker or a handoff, and they answer from their own chat or dashboard. Only the newest version of a review can be accepted.",
+ "files": {
+  "cloudflare": {
+   "url": "https://second-brain-factory.com/api/brain/connector-file?version=1.0.11&file=cloudflare",
+   "sha256": "Zq01mDGgQU5sZWQKE3ETI7nABIdrRTDj1hMR236_Fig",
+   "size": 712090
+  },
+  "node": {
+   "url": "https://second-brain-factory.com/api/brain/connector-file?version=1.0.11&file=node",
+   "sha256": "8wYTkDgssovg2jpo1r7TRJTqxqqjqBZtMG2z1NoTYKA",
+   "size": 897885
+  },
+  "vercel": {
+   "url": "https://second-brain-factory.com/api/brain/connector-file?version=1.0.11&file=vercel",
+   "sha256": "rcT8MfmFez-DMHAwKj-no7FxUMehIzzkCGeBqJoHcSE",
+   "size": 889513
+  },
+  "mac": {
+   "url": "https://github.com/second-brain-factory/company-connector/releases/download/v1.0.11/Second-Brain-mac.zip",
+   "sha256": "82e9d39873ad13abb54b4c2e3695db020e4b8421e285e650d4da31bafde0fcf1",
+   "size": 45744213
+  },
+  "mac-intel": {
+   "url": "https://github.com/second-brain-factory/company-connector/releases/download/v1.0.11/Second-Brain-mac-intel.zip",
+   "sha256": "7f454ab9125df4a00724a1a2509509d1318f48dd8b24c4b03292b491f477de92",
+   "size": 46728467
+  },
+  "windows": {
+   "url": "https://github.com/second-brain-factory/company-connector/releases/download/v1.0.11/Second-Brain-windows.zip",
+   "sha256": "ec6ae931fc84a6e6bcbf9580a31ad9a7c85cec70f9ecbe1e906daa3276fdacaf",
+   "size": 41989527
+  }
+ }
+}
