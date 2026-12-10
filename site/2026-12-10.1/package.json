@@ -1,0 +1,9 @@
+{
+  "name": "second-brain-site",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node -e \"const f=require('fs');f.mkdirSync('dist/server',{recursive:true});f.copyFileSync('src/index.js','dist/server/index.js');f.mkdirSync('dist/.openai',{recursive:true});f.copyFileSync('.openai/hosting.json','dist/.openai/hosting.json')\""
+  }
+}
