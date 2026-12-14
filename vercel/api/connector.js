@@ -41,7 +41,7 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
 // ../connector/chat.cjs
 var require_chat = __commonJS({
   "../connector/chat.cjs"(exports, module) {
-    function makeChat2({ SKILLS, BRAIN_RULES, PRODUCT, DASHBOARD, PAGE_GUIDE, names, openFeatures, hmac: hmac2, readWith }) {
+    function makeChat2({ SKILLS, BRAIN_RULES, PRODUCT, DASHBOARD, PAGE_GUIDE, names, main, openFeatures, hmac: hmac2, readWith, searchFor }) {
       const READ_WITH = readWith || "with the chat app's own GitHub connector (ChatGPT's GitHub app, Claude's GitHub connector); this connector has no GitHub tools";
       const KEPT2 = !!readWith;
       const SKILL_NAMES = Object.keys(SKILLS).sort();
@@ -56,6 +56,8 @@ var require_chat = __commonJS({
 ${s.text}`;
       };
       const NO_SKILL = "No skill of that name.";
+      const CHAT_OFF = `Skills and the Brain rules are off in this chat for this sign-in, because "Setup in the chat" is off for it. They run in the person's Second Brain on their computer: open Claude Code or Codex in that folder (get_setup sets it up). To have them in this chat too, whoever set up the person's Second Brain switches on "Setup in the chat" for them in Client accounts, and the person then disconnects and reconnects this connector.`;
+      const NO_PLAN = "No purchase was found for this sign-in, so it has no skills, Brain rules, Brain or setup yet. Whoever set up the person's Second Brain checks their seat in Client accounts.";
       const PLAN = { starter: "starter", accelerator: "accelerator", nobody: null };
       const UI = "ui://second-brain/dashboard.html", UI_MIME = "text/html;profile=mcp-app";
       const UI_META = { ui: { resourceUri: UI }, "openai/outputTemplate": UI, "openai/widgetAccessible": true };
@@ -64,11 +66,11 @@ ${s.text}`;
       const SCHEDULED_STATES = ["active", "paused", "ended", "unknown"];
       const RUN_RESULTS = ["succeeded", "failed", "running"];
       const SCHEDULED = { type: "array", maxItems: 30, description: "The person's scheduled tasks in this app (some apps call them routines, triggers or automations), read with the app's own scheduler: name, schedule and state only, never a scheduled task's instructions. Pass an empty list when there are none. Leave it out when you could not read them, and name scheduled under unavailable.", items: { type: "object", properties: { id: { type: "string", maxLength: 80, description: "The scheduler's own id for it. Always pass it when the scheduler has one: the dashboard gives it back when the person pauses, runs or deletes it, and without it they can do none of that there." }, title: { type: "string", maxLength: 80 }, schedule: { type: "string", maxLength: 200, description: 'When it runs, in plain words with its time zone, exactly as the scheduler holds it and never the time that was asked for (a time moved a few minutes to spread load shows as moved), such as "Weekdays at 08:00, Asia/Beirut".' }, state: { type: "string", enum: SCHEDULED_STATES }, next_run: { type: "string", description: "The next run as an ISO 8601 time, when the app gives one." }, last_run: { type: "string", description: "The last run as an ISO 8601 time, when the app gives one." }, last_result: { type: "string", enum: RUN_RESULTS, description: "How the last run ended, when the app says." } }, required: ["title"] } };
-      const clean3 = (v, keep) => typeof v === "string" ? (v.toWellFormed ? v.toWellFormed() : v).replace(/\r\n?/g, keep ? "\n" : " ").replace(keep ? /[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u{2028}\u{2029}]/gu : /[\u0000-\u001f\u007f-\u009f\u{2028}\u{2029}]/gu, " ").trim() : "";
-      const tidy = (v, n, keep) => [...clean3(v, keep)].slice(0, n).join("").trim();
+      const clean4 = (v, keep) => typeof v === "string" ? (v.toWellFormed ? v.toWellFormed() : v).replace(/\r\n?/g, keep ? "\n" : " ").replace(keep ? /[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u{2028}\u{2029}]/gu : /[\u0000-\u001f\u007f-\u009f\u{2028}\u{2029}]/gu, " ").trim() : "";
+      const tidy = (v, n, keep) => [...clean4(v, keep)].slice(0, n).join("").trim();
       const clip = (v, n) => tidy(v, n, false);
       const short = (v, n) => {
-        const c = [...clean3(v, false)];
+        const c = [...clean4(v, false)];
         return c.length > n ? c.slice(0, n - 1).join("").trim() + "…" : c.join("");
       };
       const instant = (v) => {
@@ -79,7 +81,7 @@ ${s.text}`;
       const taskId = (v) => typeof v === "string" && /^[\w.:-]{1,80}$/.test(v) && v.split(/[_.:-]+/).filter((p) => /^[A-Za-z]{3,}$/.test(p)).length <= 2 ? v : null;
       const scheduledOf = (a) => {
         if (!Array.isArray(a.scheduled)) return null;
-        const all = a.scheduled.filter((r) => r && clean3(r.title)), read = all.slice(0, SHOWN).map((r) => ({ id: taskId(r.id), title: short(r.title, 80), schedule: short(r.schedule, 200), state: SCHEDULED_STATES.includes(r.state) ? r.state : "unknown", next_run: instant(r.next_run), last_run: instant(r.last_run), last_result: RUN_RESULTS.includes(r.last_result) ? r.last_result : null }));
+        const all = a.scheduled.filter((r) => r && clean4(r.title)), read = all.slice(0, SHOWN).map((r) => ({ id: taskId(r.id), title: short(r.title, 80), schedule: short(r.schedule, 200), state: SCHEDULED_STATES.includes(r.state) ? r.state : "unknown", next_run: instant(r.next_run), last_run: instant(r.last_run), last_result: RUN_RESULTS.includes(r.last_result) ? r.last_result : null }));
         return a.scheduled.length && !read.length ? null : { read, more: all.length > SHOWN || all.length < a.scheduled.length };
       };
       const TASK_STATES = ["working", "question", "done", "failed"], STEP_STATES = ["done", "doing", "todo", "failed"];
@@ -98,7 +100,7 @@ ${s.text}`;
         const id = typeof a.task === "string" && /^T[0-9a-z]{1,12}$/.test(a.task) ? a.task : null, title = short(a.title, 80);
         if (!id || !title) return null;
         if (typeof a.whole !== "boolean") return { problem: "Not shown. Pass whole: true when the dashboard's latest message for this task ended with its end mark, (end of task …) or (end of answer …), and false when it stopped before it. Then call show_task again." };
-        const asked = a.question && typeof a.question === "object" && clean3(a.question.text) ? a.question : null;
+        const asked = a.question && typeof a.question === "object" && clean4(a.question.text) ? a.question : null;
         if (!a.whole && !asked) return { cut: true, task: { id, title, state: "failed", steps: [], question: null, result: "Your request did not arrive whole, so nothing was started. Send it again.", gaps: [], checks: [], links: [], cut: true } };
         let problem = null;
         const no = (said, fix) => {
@@ -106,7 +108,7 @@ ${s.text}`;
         };
         const SHORTER = "Shorten the background. Keep every rule, gap and check.", FEWER = "Merge them into fewer and leave none out.", WORDS = "Say it in fewer words.";
         const whole = (v, n, field, keep, fix = SHORTER) => {
-          const c = clean3(v, keep), len2 = [...c].length;
+          const c = clean4(v, keep), len2 = [...c].length;
           if (len2 > n) no(`${field} is ${len2} characters long and its limit is ${n}. Aim for ${Math.floor(n * 0.75)} or fewer, because a count by eye runs short.`, fix);
           return c;
         };
@@ -126,7 +128,7 @@ ${s.text}`;
         };
         const state = asked && (!a.whole || !["done", "failed"].includes(a.state)) ? "question" : TASK_STATES.includes(a.state) && a.state !== "question" ? a.state : "working", over = state === "done" || state === "failed";
         const steps = list(a.steps, "steps", 12, "a list", FEWER).map((s, i) => {
-          if (!s || typeof s !== "object" || !clean3(s.label)) return no(`steps[${i}] has no label.`);
+          if (!s || typeof s !== "object" || !clean4(s.label)) return no(`steps[${i}] has no label.`);
           const st = STEP_STATES.includes(s.state) ? s.state : "todo", note = st === "failed" ? whole(s.note, 140, `steps[${i}].note`) : "";
           return { label: short(s.label, 80), state: st, ...note ? { note } : {} };
         }).filter(Boolean);
@@ -137,7 +139,7 @@ ${s.text}`;
         const links2 = over ? list(a.links, "links", 3, "a list", FEWER).map((l, i) => linkOf(l) || no(`links[${i}] is not an https link with a label.`)) : [];
         if (problem) return { problem };
         const partial = state === "done" && (gaps.length > 0 || steps.some((s) => s.state !== "done"));
-        const early = !over && !!clean3(a.result, true);
+        const early = !over && !!clean4(a.result, true);
         return { cut: !a.whole, ...early ? { early } : {}, task: { id, title, state, steps, question, result, gaps, checks, links: links2, ...partial ? { partial: true } : {}, ...a.whole ? {} : { cut: true } } };
       };
       const BRAIN_FOLDERS = ["me", "knowledge", "decisions", "outputs", "projects"], BRAIN_PARTS = ["files", "projects", "decisions", "changes", "tasks", "relationships", "skills", "company"], PROJECT_STATES = ["active", "paused", "done", "unknown"], FILES_SHOWN = 300;
@@ -204,49 +206,55 @@ ${s.text}`;
       const BRAIN_SCHEMA = !KEPT2 ? BRAIN_FIELDS : Object.fromEntries(Object.entries(BRAIN_FIELDS).filter(([k]) => !["repo", "branch", "private", "changes"].includes(k)).map(([k, v]) => [k, k === "found" ? { ...v, description: "False when the Brain could not be read." } : k === "reason" ? { ...v, description: "With found false, why, in the person's words." } : k === "company" ? { type: "object", description: 'The company Brain, read with which "company".', properties: { name: v.properties.name, people: { ...v.properties.people, description: "Who looks after it: a name and a role each, nothing else." } } } : v]));
       const DETAILS = { type: "boolean", description: "True only when the person asks for test details, or the dashboard's refresh message says to pass it." };
       const MOST = 999999999;
+      const brainName = (who, product) => who && who.co && product === main ? "Company Brain" : (names || {})[product] || product;
+      const OPEN_SAYS = `Opens the person's Brain, their one dashboard. Call it when they say "Open Company Brain", "Open" with their Brain's own name (such as Open Second Brain or Open Org Brain), or ask for their dashboard. In Claude, first look with your artifact tools for the person's own page titled "Second Brain", and pass its address as page. In ChatGPT, when this chat has the tools of their Second Brain Site, pass the address its dashboard_status gives as page.`;
+      const PAGE_ARG = { type: "string", maxLength: 300, description: `The address of the person's own dashboard: in Claude their page titled "Second Brain" (https://claude.ai/...), when your artifact tools find one; in ChatGPT their Second Brain Site (https://....chatgpt.site/), from its dashboard_status. Leave it out when you find none.` };
+      const pageOf = (p) => typeof p === "string" && /^https:\/\/(claude\.ai\/[A-Za-z0-9/_?=&.-]{1,280}|([a-z0-9-]{1,63}\.){1,4}chatgpt\.site\/?)$/.test(p) ? p : null;
+      const opensFor = (plan, chat) => !plan ? null : !chat ? "computer" : PAGE_GUIDE ? "page" : null;
       const DASHBOARD_TOOLS = [
-        { name: "open_dashboard", title: "Open dashboard", description: "Shows the person's dashboard inside the chat: their brain, plan and skills, with Refresh to read their counts and what is scheduled.", inputSchema: { type: "object", properties: { details: DETAILS } }, annotations: { readOnlyHint: true }, _meta: UI_META },
+        { name: "open_dashboard", title: "Open Company Brain", description: OPEN_SAYS, inputSchema: { type: "object", properties: { page: PAGE_ARG, details: DETAILS } }, annotations: { readOnlyHint: true }, _meta: UI_META },
         { name: "show_counts", title: "Show counts", description: "Shows counts and scheduled tasks on the person's dashboard. Read each count first with the person's own connected apps: numbers only, never any content. Read the scheduled tasks with this app's own scheduler. Pass the request id the dashboard gave, and list every source you could not reach under unavailable.", inputSchema: { type: "object", properties: { request: { type: "string", description: "The request id from the dashboard's message, such as R1a2b3c." }, ...Object.fromEntries(Object.entries(COUNTS).map(([k, d]) => [k, { type: "integer", minimum: 0, maximum: MOST, description: d }])), unavailable: { type: "array", items: { type: "object", properties: { source: { type: "string", enum: [...Object.keys(COUNTS), "scheduled"] }, reason: { type: "string", maxLength: 140 } }, required: ["source"] } }, apps: { type: "array", maxItems: APPS2.length, description: "Which of these apps this chat has a connector for right now, one entry for each you can tell: connected true or false. Names only.", items: { type: "object", properties: { app: { type: "string", enum: APPS2 }, connected: { type: "boolean" } }, required: ["app", "connected"] } }, scheduled: SCHEDULED, scheduled_complete: { type: "boolean", description: "True when scheduled holds every scheduled task this app shows, false when some may be missing." }, details: DETAILS } }, annotations: { readOnlyHint: true }, _meta: UI_META },
         { name: "show_task", title: "Show task", description: "Shows a task the person started on their dashboard: its steps, one question at a time with anything it asks a yes for whole in question.shows, and its result. Call it with the task id before you start, after each step, when you need the person's answer, and at the end. The person follows the task here, not in the chat. " + WORK_RULES, inputSchema: { type: "object", properties: { ...TASK, details: DETAILS }, required: ["task", "title", "state", "whole"] }, annotations: { readOnlyHint: true }, _meta: UI_META },
         { name: "show_brain", title: "Show Brain", description: "Shows what is in the person's Brain on their dashboard, after you read it " + READ_WITH + ": file names and short lines only, never a file's text. Their to-do list, relationships and own skills are read from the Brain too, and shown, never kept. Say only what you read, and list what you could not read under unavailable. Always pass the request id the dashboard gave, with found false too. " + (KEPT2 ? "When the Brain could not be read" : "With no GitHub connector or no Brain") + ", pass found false and why.", inputSchema: { type: "object", properties: { ...BRAIN_SCHEMA, details: DETAILS }, required: ["found"] }, annotations: { readOnlyHint: true }, _meta: UI_META }
       ];
       const BRAIN_RULES_TOOL = { name: "brain_rules", description: "Call this before any work that needs what the person knows, decided or wants remembered, when no skill was read in this chat.", inputSchema: { type: "object", properties: {} }, annotations: { readOnlyHint: true } };
-      const dashboardData = (plan, product, a = {}, who = null) => {
+      const dashboardData = (plan, product, a = {}, who = null, chat = true) => {
         const counts2 = Object.fromEntries(Object.keys(COUNTS).filter((k) => Number.isInteger(a[k]) && a[k] >= 0 && a[k] <= MOST).map((k) => [k, a[k]]));
         const unavailable = (Array.isArray(a.unavailable) ? a.unavailable : []).filter((u) => u && (Object.hasOwn(COUNTS, u.source) || u.source === "scheduled")).slice(0, 5).map((u) => ({ source: u.source, reason: tidy(u.reason, 140) }));
         const request = typeof a.request === "string" && /^[RA][0-9a-z]{1,12}$/.test(a.request) ? a.request : null;
         const found = scheduledOf(a), scheduled = found && found.read;
         const apps = Array.isArray(a.apps) ? APPS2.map((app) => a.apps.find((x) => x && x.app === app && typeof x.connected === "boolean")).filter(Boolean).map((x) => ({ app: x.app, connected: x.connected })) : null;
-        return { product: (names || {})[product] || product, plan, plan_name: who && who.planName || null, skills: plan ? allowedSkills(plan) : [], counts: Object.keys(counts2).length ? counts2 : null, scheduled, scheduled_complete: !found ? null : found.more ? false : typeof a.scheduled_complete === "boolean" ? a.scheduled_complete : null, unavailable, request, apps: apps && apps.length ? apps : null, features: plan ? openFeatures(who) : [], company: !!(who && who.co), reads: readWith ? "connector" : "github", files_at: KEPT2 && who && who.filesAt || null, version: PRODUCT.changes[0].date, task: null, brain: null, page_link: PAGE_LINK, details: a.details === true, at: Date.now() };
+        return { product: brainName(who, product), plan, plan_name: who && who.planName || null, skills: plan && chat ? allowedSkills(plan) : [], chat_off: plan && !chat ? CHAT_OFF : null, counts: Object.keys(counts2).length ? counts2 : null, scheduled, scheduled_complete: !found ? null : found.more ? false : typeof a.scheduled_complete === "boolean" ? a.scheduled_complete : null, unavailable, request, apps: apps && apps.length ? apps : null, features: plan ? openFeatures(who) : [], company: !!(who && who.co), search: !!(who && searchFor && searchFor(who)), reads: readWith ? "connector" : "github", files_at: KEPT2 && who && who.filesAt || null, version: PRODUCT.changes[0].date, task: null, brain: null, page_link: PAGE_LINK, opens: opensFor(plan, chat), page: opensFor(plan, chat) === "page" ? pageOf(a.page) : null, details: a.details === true, at: Date.now() };
       };
       const PAGE_PROMPT = "Open my Second Brain dashboard page: call the dashboard_page tool of my Second Brain connector and follow what it returns.";
       const PAGE_LINK = PAGE_GUIDE ? `https://claude.ai/code?prompt=${encodeURIComponent(PAGE_PROMPT)}` : null;
-      const PAGE_TOOL = { name: "dashboard_page", description: "How to make, open and work for the person's full Second Brain dashboard page on Claude, from a Claude Code session. Call it when the person asks for their dashboard page or sends work from it, then follow what it returns.", inputSchema: { type: "object", properties: {} }, annotations: { readOnlyHint: true } };
+      const PAGE_TOOL = { name: "dashboard_page", description: "How to make, open and work for the person's full Second Brain dashboard: their page on Claude (from a Claude Code session or a chat), or their own ChatGPT Site. Call it when the person asks for their dashboard page or sends work from it, then follow what it returns.", inputSchema: { type: "object", properties: {} }, annotations: { readOnlyHint: true } };
       const SKILL_TOOL = (plan) => ({ name: "get_skill", description: "Read one of this person's skills, then follow the Brain rules it returns and the skill.", inputSchema: { type: "object", properties: { name: { type: "string", enum: allowedSkills(plan) } }, required: ["name"] }, annotations: { readOnlyHint: true } });
-      const chatTools = (plan, cloud) => cloud ? [...allowedSkills(plan).length ? [SKILL_TOOL(plan)] : [], ...plan ? [BRAIN_RULES_TOOL] : [], ...DASHBOARD_TOOLS.filter((t) => plan || t.name !== "show_brain"), ...PAGE_GUIDE ? [PAGE_TOOL] : []] : [];
+      const chatTools = (plan, cloud) => [...cloud && allowedSkills(plan).length ? [SKILL_TOOL(plan)] : [], ...cloud && plan ? [BRAIN_RULES_TOOL] : [], ...DASHBOARD_TOOLS.filter((t) => plan || t.name !== "show_brain"), ...PAGE_GUIDE ? [PAGE_TOOL] : []];
+      const opensSays = (d) => d.opens === "page" ? d.page ? `Its button opens their full dashboard page: ${d.page}` : `They have no dashboard page yet: its button makes it once, then opens it. Without the card: in Claude, give them this link: ${PAGE_LINK}; in ChatGPT, call dashboard_page and follow its part for ChatGPT.` : d.opens === "computer" ? `Their ${d.product} opens on their computer: in Claude Code or Codex, they say "Open ${d.product}". Its button sets the computer up.` : null;
       const answer = (m, who, plan, product, cloud, sign2 = hmac2) => {
         const ok = (result) => ({ result });
-        if (m.method === "resources/list") return ok({ resources: cloud ? [{ uri: UI, name: "Dashboard", mimeType: UI_MIME }] : [] });
+        if (m.method === "resources/list") return ok({ resources: [{ uri: UI, name: "Dashboard", mimeType: UI_MIME }] });
         if (m.method === "resources/templates/list") return ok({ resourceTemplates: [] });
-        if (m.method === "resources/read") return cloud && m.params && m.params.uri === UI ? ok({ contents: [{ uri: UI, mimeType: UI_MIME, text: DASHBOARD, _meta: { ui: { prefersBorder: false, csp: { connectDomains: [], resourceDomains: [] } }, "openai/widgetPrefersBorder": false, "openai/widgetDescription": "The person's dashboard, with their counts." } }] }) : { error: { code: -32002, message: "Resource not found" } };
+        if (m.method === "resources/read") return m.params && m.params.uri === UI ? ok({ contents: [{ uri: UI, mimeType: UI_MIME, text: DASHBOARD, _meta: { ui: { prefersBorder: false, csp: { connectDomains: [], resourceDomains: [] } }, "openai/widgetPrefersBorder": false, "openai/widgetDescription": "The person's dashboard, with their counts." } }] }) : { error: { code: -32002, message: "Resource not found" } };
         if (m.method === "prompts/list") return ok({ prompts: cloud ? allowedSkills(plan).filter((n) => !SKILLS[n].computer).map((n) => ({ name: n, title: SKILLS[n].title, description: SKILLS[n].tagline })) : [] });
-        if (m.method === "prompts/get") return cloud && hasSkill(m.params.name) && allowedSkills(plan).includes(m.params.name) && !SKILLS[m.params.name].computer ? ok({ description: SKILLS[m.params.name].tagline, messages: [{ role: "user", content: { type: "text", text: skillText(m.params.name) } }] }) : { error: { code: -32602, message: NO_SKILL } };
+        if (m.method === "prompts/get") return cloud && hasSkill(m.params.name) && allowedSkills(plan).includes(m.params.name) && !SKILLS[m.params.name].computer ? ok({ description: SKILLS[m.params.name].tagline, messages: [{ role: "user", content: { type: "text", text: skillText(m.params.name) } }] }) : { error: { code: -32602, message: !cloud && plan && hasSkill(m.params.name) ? CHAT_OFF : NO_SKILL } };
         if (m.method !== "tools/call") return null;
-        const shown = (x) => ({ ...dashboardData(plan, product, x, who), mine: sign2(`mine ${who.u}`).slice(0, 22) });
+        const shown = (x) => ({ ...dashboardData(plan, product, x, who, cloud), mine: sign2(`mine ${who.u}`).slice(0, 22) });
         const a = m.params.arguments && typeof m.params.arguments === "object" ? m.params.arguments : {}, text2 = (t, e) => ok({ isError: !!e, content: [{ type: "text", text: typeof t === "string" ? t : JSON.stringify(t) }] });
-        if (cloud && (m.params.name === "open_dashboard" || m.params.name === "show_counts")) {
-          const d = shown(m.params.name === "show_counts" ? a : { details: a.details });
+        if (m.params.name === "open_dashboard" || m.params.name === "show_counts") {
+          const d = shown(m.params.name === "show_counts" ? a : { details: a.details, page: a.page });
           const said = (d.counts ? Object.entries(d.counts).map(([k, v]) => `${COUNTS[k]}: ${v}`).join(". ") : "No counts yet.") + (d.scheduled ? ` Scheduled: ${d.scheduled.length}.` : "");
-          return ok({ content: [{ type: "text", text: m.params.name === "show_counts" ? `Shown on the dashboard. ${said}` : `Dashboard for ${d.product}. ${said}` }], structuredContent: d, _meta: UI_META });
+          return ok({ content: [{ type: "text", text: m.params.name === "show_counts" ? `Shown on the dashboard. ${said}` : `Dashboard for ${d.product}. ${opensSays(d) || said}${d.chat_off ? ` ${d.chat_off}` : ""}` }], structuredContent: d, _meta: UI_META });
         }
-        if (cloud && m.params.name === "show_task") {
+        if (m.params.name === "show_task") {
           const r = taskOf(a);
           if (!r) return text2("Pass the task id from the dashboard's message, such as T1a2b3c, and a title.", true);
           if (r.problem) return text2(r.problem, true);
           const task = r.task;
           return ok({ content: [{ type: "text", text: r.cut ? task.state === "question" ? "Shown on the dashboard. Stop here: do not act on the cut answer. The person answers again on the dashboard." : "Shown on the dashboard. Stop here: do not act on the cut message." : (task.state === "question" ? "Shown on the dashboard. Stop here: the person answers on the dashboard." : "Shown on the dashboard.") + (r.early ? " The result you passed was not shown and is not kept: a result is shown only with state done or failed. Pass it whole again then." : "") }], structuredContent: { ...shown({ details: a.details }), task: { ...task, fold: sign2(`fold ${who.u} ${task.id}`).slice(0, 22) } }, _meta: UI_META });
         }
-        if (cloud && plan && m.params.name === "show_brain") {
+        if (plan && m.params.name === "show_brain") {
           const r = brainOf(a);
           if (r.problem) return text2(r.problem, true);
           const b = r.brain;
@@ -254,10 +262,12 @@ ${s.text}`;
         }
         if (cloud && m.params.name === "get_skill") return hasSkill(a.name) && allowedSkills(plan).includes(a.name) ? text2(skillText(a.name)) : text2(NO_SKILL, true);
         if (cloud && plan && m.params.name === "brain_rules") return text2(BRAIN_RULES);
-        if (cloud && PAGE_GUIDE && m.params.name === "dashboard_page") return text2(PAGE_GUIDE);
+        if (!cloud && plan && (m.params.name === "get_skill" || m.params.name === "brain_rules")) return text2(CHAT_OFF, true);
+        if (!plan && ["get_skill", "brain_rules", "show_brain"].includes(m.params.name)) return text2(NO_PLAN, true);
+        if (PAGE_GUIDE && m.params.name === "dashboard_page") return text2(PAGE_GUIDE);
         return null;
       };
-      return { SKILL_NAMES, PAGE_LINK, PAGE_TOOL, allowedSkills, hasSkill, skillText, NO_SKILL, PLAN, UI, UI_MIME, UI_META, COUNTS, WORK_RULES, BRAIN_RULES_TOOL, DASHBOARD_TOOLS, dashboardData, taskOf, brainOf, chatTools, answer };
+      return { CHAT_OFF, NO_PLAN, SKILL_NAMES, OPEN_SAYS, brainName, opensFor, pageOf, PAGE_LINK, PAGE_TOOL, allowedSkills, hasSkill, skillText, NO_SKILL, PLAN, UI, UI_MIME, UI_META, COUNTS, WORK_RULES, BRAIN_RULES_TOOL, DASHBOARD_TOOLS, dashboardData, taskOf, brainOf, chatTools, answer };
     }
     module.exports = { makeChat: makeChat2 };
   }
@@ -3755,8 +3765,8 @@ var require_helper = __commonJS({
     module.exports.getPassword = function(connInfo, stream, cb) {
       var pass;
       var lineStream = stream.pipe(split());
-      function onLine(line) {
-        var entry = parseLine(line);
+      function onLine(line2) {
+        var entry = parseLine(line2);
         if (entry && isValidEntry(entry) && matcher(connInfo, entry)) {
           pass = entry[passKey];
           lineStream.end();
@@ -3774,8 +3784,8 @@ var require_helper = __commonJS({
       stream.on("error", onErr);
       lineStream.on("data", onLine).on("end", onEnd).on("error", onErr);
     };
-    var parseLine = module.exports.parseLine = function(line) {
-      if (line.length < 11 || line.match(/^\s+#/)) {
+    var parseLine = module.exports.parseLine = function(line2) {
+      if (line2.length < 11 || line2.match(/^\s+#/)) {
         return null;
       }
       var curChar = "";
@@ -3786,15 +3796,15 @@ var require_helper = __commonJS({
       var obj = {};
       var isLastField = false;
       var addToObj = function(idx, i0, i1) {
-        var field = line.substring(i0, i1);
+        var field = line2.substring(i0, i1);
         if (!Object.hasOwnProperty.call(process.env, "PGPASS_NO_DEESCAPE")) {
           field = field.replace(/\\([:\\])/g, "$1");
         }
         obj[fieldNames[idx]] = field;
       };
-      for (var i = 0; i < line.length - 1; i += 1) {
-        curChar = line.charAt(i + 1);
-        prevChar = line.charAt(i);
+      for (var i = 0; i < line2.length - 1; i += 1) {
+        curChar = line2.charAt(i + 1);
+        prevChar = line2.charAt(i);
         isLastField = fieldIdx == nrOfFields - 1;
         if (isLastField) {
           addToObj(fieldIdx, startIdx);
@@ -5448,7 +5458,7 @@ var init_esm = __esm({
 });
 
 // sb:sb-build
-var sb_build_default = { "version": "1.0.10", "licenceKeys": [{ "keyId": "factory-online-2026-11", "publicKey": "hm+64as0SdXVxH9zaLciubV0iEBMJDJV31DsSJpExU4=" }], "releaseKeys": [{ "keyId": "release-2026-11", "publicKey": "rz/A4DpoSKqziuzMY6qmUR7GgCSsXjsiJUfCA1SuicE=" }], "factoryUrl": "https://second-brain-factory.com", "updatesUrl": "https://second-brain-factory.com/api/brain/connector-releases", "content": { "DASHBOARD": `<!doctype html>
+var sb_build_default = { "version": "1.0.12", "licenceKeys": [{ "keyId": "factory-online-2026-11", "publicKey": "hm+64as0SdXVxH9zaLciubV0iEBMJDJV31DsSJpExU4=" }], "releaseKeys": [{ "keyId": "release-2026-11", "publicKey": "rz/A4DpoSKqziuzMY6qmUR7GgCSsXjsiJUfCA1SuicE=" }], "factoryUrl": "https://second-brain-factory.com", "updatesUrl": "https://second-brain-factory.com/api/brain/connector-releases", "content": { "DASHBOARD": `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -5560,6 +5570,18 @@ button.skill{display:block;width:100%;padding:12px 14px;background-color:var(--b
 #t-shows{margin:14px 0 0;padding:12px 14px;background:var(--beige);white-space:pre-wrap;overflow-wrap:anywhere}
 @media (max-width:380px){.tabs button{padding:8px 4px;font-size:14px}}
 .b-h{margin:20px 0 6px;font:12px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.find{display:flex;gap:8px}
+.find input{flex:1 1 auto;min-width:0}
+.find button{flex:0 0 auto}
+#b-search{margin-bottom:20px}
+#b-q-list{margin-top:12px}
+#b-page-back{margin-top:12px}
+.skill span.one{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#b-q-list li{min-width:0}
+#b-q-list .skill{overflow:hidden}
+#b-page-title{margin:16px 0 0;font-size:20px;line-height:1.2;overflow-wrap:anywhere}
+#b-page-title:focus{outline:none}
+#b-page-now{margin:8px 0 0;overflow-wrap:anywhere}
 .b-head{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap}
 .b-head .meta{font-size:14px;color:var(--muted)}
 .flag{padding:2px 6px;background:var(--warn);color:var(--warn-ink)}
@@ -5668,6 +5690,20 @@ button.file:not(:disabled):active,.card .row button:not(:disabled):active{backgr
     </div>
   </section>
   <section id="brain" role="tabpanel" aria-labelledby="tab-brain" hidden>
+    <div id="b-search" hidden>
+      <label for="b-q">Search the Brain</label>
+      <div class="find"><input id="b-q" type="search" autocomplete="off" spellcheck="false"><button id="b-q-go" type="button">Search</button></div>
+      <p class="when" id="b-q-say" role="status" hidden></p>
+      <ul class="list picks" id="b-q-list"></ul>
+      <div id="b-page" hidden>
+        <button id="b-page-back" type="button" class="second">Back</button>
+        <h2 id="b-page-title" tabindex="-1"></h2>
+        <p class="when" id="b-page-meta"></p>
+        <p id="b-page-now" hidden></p>
+        <div id="b-page-out"><h2 class="b-h">Links to</h2><ul class="list picks" id="b-page-out-list"></ul></div>
+        <div id="b-page-in"><h2 class="b-h">Linked from</h2><ul class="list picks" id="b-page-in-list"></ul></div>
+      </div>
+    </div>
     <button id="b-read" type="button">Read my Brain</button>
     <div id="b-off" hidden><p id="b-why"></p><p class="when" id="b-off-at"></p><div class="actions"><button id="b-setup" type="button">Set up my Brain</button><button id="b-retry" type="button" class="second">Read again</button></div></div>
     <div id="b-on" hidden>
@@ -5697,6 +5733,10 @@ button.file:not(:disabled):active,.card .row button:not(:disabled):active{backgr
       <button id="co-suggest-go" type="button" class="second">Suggest</button>
     </div>
   </section>
+  <section id="gateway" hidden>
+    <p id="gw-say"></p>
+    <div class="actions"><button id="gw-go" type="button"></button></div>
+  </section>
   <section id="task" hidden>
     <ol class="steps" id="t-steps"></ol>
     <div id="t-q" hidden>
@@ -5723,7 +5763,6 @@ button.file:not(:disabled):active,.card .row button:not(:disabled):active{backgr
   <p class="when" id="when" hidden></p>
   <p class="missing" id="missing" hidden></p>
   <div class="actions" id="main-actions">
-    <button id="full-page" type="button" hidden>Open the full dashboard</button>
     <button id="refresh" type="button">Refresh</button>
     <button id="check" type="button" class="second">Check connection</button>
   </div>
@@ -5736,7 +5775,7 @@ button.file:not(:disabled):active,.card .row button:not(:disabled):active{backgr
   const SKILL_CARDS = [{"name":"ask","title":"Ask","tagline":"Quick help with any task, using what your Brain knows","category":"daily","does":"Answers a question or does a small task using what your Brain already holds about you, your work and your past decisions, and names the files it used.","inputs":[{"id":"what","label":"What you need","type":"textarea","required":true,"placeholder":"Help me reply to a client who says our price is too high"}],"apps":["github"],"brain":"reads","sends_out":false,"runs":"chat"},{"name":"brutalist-image-generator","title":"Cover image","tagline":"A clean title image for a blog post, link preview or social post","category":"writing","does":"Makes a bold, text-first image with your title, for a blog post, a link preview or a social post, in your own look. It checks every word on the image and posts nothing.","inputs":[{"id":"kind","label":"What the image is for","type":"select","required":false,"options":["Link preview or blog (1200 x 630)","Social post (1080 x 1350)","Square (1080 x 1080)"]},{"id":"title","label":"Main text","type":"text","required":true,"placeholder":"Why your AI forgets everything"},{"id":"subtitle","label":"Second line","type":"text","required":false,"placeholder":"And the one file that fixes it"},{"id":"badge","label":"Small label","type":"text","required":false,"placeholder":"AI"},{"id":"style","label":"Style","type":"select","required":false,"options":["Minimal","Bold","Poster"]}],"apps":["github","images","files"],"brain":"writes","sends_out":false,"runs":"chat"},{"name":"content-generation","title":"Write a post with me","tagline":"Write a post, newsletter, thread or script with you, step by step","category":"writing","does":"Works through angle, hook, outline and final text with you, scores the result against a clear rubric, and keeps each finished piece in your Brain under its own name.","inputs":[{"id":"mode","label":"What you want","type":"select","required":false,"options":["Write something new","Score my draft","Turn a piece into other formats"]},{"id":"topic","label":"Topic and your take","type":"textarea","required":false,"placeholder":"e.g. Why small teams should write down decisions; I think most never do"},{"id":"platform","label":"Where it goes","type":"select","required":false,"options":["LinkedIn post","Newsletter","X thread","Video script"]},{"id":"audience","label":"Who reads it","type":"text","required":false,"placeholder":"e.g. founders of 5 to 20 person companies"},{"id":"material","label":"Your stories, data or draft","type":"textarea","required":false,"placeholder":"Paste examples, numbers or the draft to score"}],"apps":["github","web"],"brain":"writes","sends_out":false,"runs":"chat"},{"name":"creator-voice","title":"Check against my saved voice","tagline":"Checks a draft against the voice your Brain has saved, and fixes it","category":"writing","does":"Checks a post, email or other draft against how your Brain says you write: phrases you avoid, word choice, sentence shape, tone and detail. It quotes each problem, and can suggest the smallest rewrite.","inputs":[{"id":"content","label":"The draft to check","type":"textarea","required":true,"placeholder":"Paste the post, email or text"},{"id":"mode","label":"What to do","type":"select","required":false,"options":["Check it","Check it and suggest a rewrite","Add to my writing notes"]}],"apps":["github"],"brain":"writes","sends_out":false,"runs":"chat"},{"name":"decide","title":"Record a decision","tagline":"Keep a decision with its reasons, trade-off and review date","category":"daily","does":"Writes a dated decision record into your Brain: what you chose, over what, why, what you give up and when you will look at it again.","inputs":[{"id":"decision","label":"What you decided","type":"textarea","required":false,"placeholder":"e.g. We take only B2B clients until March"},{"id":"why","label":"Why","type":"textarea","required":false,"placeholder":"The main reason, in your words"},{"id":"alternatives","label":"What else you considered","type":"textarea","required":false,"placeholder":"e.g. Keep B2C too; hire a second person first"},{"id":"review_date","label":"When to look at it again","type":"date","required":false},{"id":"detail","label":"How much detail","type":"select","required":false,"options":["Short","Full"]}],"apps":["github"],"brain":"writes","sends_out":false,"runs":"chat"},{"name":"draft-email","title":"Draft email","tagline":"Write an email in your own voice, sent only when you say so","category":"daily","does":"Writes an email in your voice, sized and toned for the kind of email it is, using what your Brain and past emails say about the person. Nothing is sent until you approve the exact text.","inputs":[{"id":"to","label":"Who it is for","type":"text","required":true,"placeholder":"Name or email address, for example Sarah Lee"},{"id":"about","label":"What the email is about","type":"textarea","required":true,"placeholder":"For example: follow up on the proposal I sent last week"},{"id":"goal","label":"Who they are to you and what you want","type":"text","required":false,"placeholder":"For example: client, I want a yes to a call on Thursday"}],"apps":["github","gmail"],"brain":"reads","sends_out":true,"runs":"chat"},{"name":"email-response-orchestrator","title":"Answer my email","tagline":"Sort your unread email and draft replies you approve one by one","category":"daily","does":"Finds the emails that need an answer, skips newsletters and notifications, drafts each reply in your voice, and sends a reply only when you approve that exact text.","inputs":[{"id":"which","label":"Which emails","type":"text","required":false,"placeholder":"For example: unread from the last 3 days"},{"id":"limit","label":"At most how many","type":"select","required":false,"options":["5","10","20"]},{"id":"skip","label":"Senders or topics to leave alone","type":"textarea","required":false,"placeholder":"For example: anything from my bank, school newsletters"}],"apps":["github","gmail"],"brain":"reads","sends_out":true,"runs":"chat"},{"name":"eval-voice-match","title":"Compare with my past writing","tagline":"Sets a draft beside pieces you wrote and shows where it drifts","category":"quality","does":"Sets a draft beside pieces you wrote yourself, pasted or kept in your Brain, and shows where it differs, with the lines to fix. It is the AI's reading, not a score from a tool.","inputs":[{"id":"draft","label":"The draft to check","type":"textarea","required":true,"placeholder":"Paste the email, post or message"},{"id":"samples","label":"Some of your own writing","type":"textarea","required":false,"placeholder":"Paste two or three pieces you wrote and liked"}],"apps":["github"],"brain":"writes","sends_out":false,"runs":"chat"},{"name":"eval-workflow","title":"Check work against my rules","tagline":"Pass or fail on each of your rules for one finished piece of work","category":"quality","does":"Reads a finished piece of work and checks it against the rules your Brain holds for that kind of work, giving pass or fail for each rule and a verdict. It is the AI's reading, not a score.","inputs":[{"id":"work","label":"The work to check","type":"textarea","required":false,"placeholder":"Paste it, or name the file in your outputs folder"},{"id":"rules","label":"Extra rules for this check","type":"textarea","required":false,"placeholder":"For example: under 200 words, one clear ask, no prices"}],"apps":["github"],"brain":"writes","sends_out":false,"runs":"chat"},{"name":"evaluate-candidate","title":"Evaluate candidate","tagline":"Score a candidate profile against your vacancy","category":"hiring","does":"Scores a candidate's profile against the role you are filling, shows the evidence for each score, and drafts two outreach messages if they match. Nothing is sent.","inputs":[{"id":"vacancy","label":"Role you are filling","type":"text","required":false,"placeholder":"e.g. Senior backend engineer, Berlin"},{"id":"profile","label":"Candidate profile","type":"textarea","required":true,"placeholder":"Paste the profile text or CV"},{"id":"criteria","label":"Must-haves, if not in your Brain","type":"textarea","required":false,"placeholder":"e.g. 5+ years Go, can work from Berlin, led a team"}],"apps":["github"],"brain":"writes","sends_out":false,"runs":"chat"},{"name":"file-changes","title":"What changed","tagline":"The files changed in a pull request or between two branches","category":"projects","does":"Lists the files changed in a pull request, between two branches, or in a repository since a date, grouped by area, with what to do next. It changes nothing.","inputs":[{"id":"compare","label":"What to compare","type":"text","required":false,"placeholder":"A pull request link, two branches like main and new-pricing, or a date"},{"id":"repo","label":"Repository","type":"text","required":false,"placeholder":"For example: me/site"},{"id":"view","label":"How to show it","type":"select","required":false,"options":["Summary by area","Every file in detail","How to split into commits"]}],"apps":["github"],"brain":"reads","sends_out":false,"runs":"chat"},{"name":"first-week-onboarding","title":"First week onboarding","tagline":"Seven short days of real work that teach you your Second Brain","category":"coach","does":"A day-by-day first week on your own work: a quick win, finding things in your Brain, a first lesson, a better version and a look back. Your progress is kept in your Brain.","inputs":[{"id":"first_win","label":"A first piece of work to finish","type":"textarea","required":false,"placeholder":"A real task for this week that takes under an hour"},{"id":"day","label":"Day to do","type":"select","required":false,"options":["Day 1","Day 2","Day 3","Day 4","Day 5","Day 6","Day 7"]}],"apps":["github"],"brain":"writes","sends_out":false,"runs":"chat"},{"name":"frontend-slides","title":"Slide deck","tagline":"A presentation that opens in any browser, from your notes","category":"writing","does":"Builds a slide deck as one web page that opens in any browser, from your notes or a PowerPoint you upload, in your own look. Every slide fits the screen with no scrolling.","inputs":[{"id":"purpose","label":"What the deck is for","type":"select","required":false,"options":["Pitch deck","Teaching","Conference talk","Internal presentation"]},{"id":"length","label":"How long","type":"select","required":false,"options":["Short (5 to 10 slides)","Medium (10 to 20 slides)","Long (20 or more slides)"]},{"id":"content","label":"Your notes, outline or topic","type":"textarea","required":false,"placeholder":"Paste your notes or outline, or upload a PowerPoint to this chat"},{"id":"style","label":"Look you want","type":"text","required":false,"placeholder":"Leave empty to use your usual look, or say: dark, editorial, playful"}],"apps":["github","files"],"brain":"writes","sends_out":false,"runs":"chat"},{"name":"full-cycle-auto","title":"Planned code change","tagline":"Plan, build and review a code change, with two yeses from you","category":"projects","does":"Plans a code change as a GitHub issue, makes it as a pull request, reads its checks, reviews it and lists what to fix. It asks you twice, before the issue and before the code, and never merges.","inputs":[{"id":"task","label":"The change","type":"textarea","required":true,"placeholder":"For example: let people sign up with Google as well as email"},{"id":"repo","label":"Repository","type":"text","required":false,"placeholder":"For example: me/site"},{"id":"issue","label":"Existing issue, if there is one","type":"text","required":false,"placeholder":"Link or number, for example #17"}],"apps":["github"],"brain":"reads","sends_out":true,"runs":"chat"},{"name":"full-cycle","title":"Big work, two sign-offs","tagline":"A big or high-stakes project, with your sign-off on plan and result","category":"projects","does":"Plans big work with its risks and the checks it must pass, waits for your yes, does it, tests it, waits for your yes again, then sorts what is open and offers to keep the plan and result.","inputs":[{"id":"task","label":"The project or result","type":"textarea","required":true,"placeholder":"A proposal for the Acme renewal, with pricing options and a timeline"},{"id":"project","label":"Plan to pick up","type":"text","required":false,"placeholder":"Leave empty for a new project, or name it, such as acme-renewal"},{"id":"deadline","label":"Deadline","type":"date","required":false}],"apps":["github"],"brain":"writes","sends_out":false,"runs":"chat"},{"name":"generate-pdf","title":"Make a PDF","tagline":"Turn a document into a clean PDF to share","category":"writing","does":"Lays out your text or a file from your Brain as a tidy PDF in your own look, ready to send. If this chat cannot make files, you get a print-ready page instead.","inputs":[{"id":"source","label":"What to turn into a PDF","type":"textarea","required":false,"placeholder":"Paste the text, or name the file, for example outputs/2026-11-02-proposal.md"},{"id":"title","label":"Title on the first page","type":"text","required":false,"placeholder":"Q1 proposal for Acme"}],"apps":["github","files","drive"],"brain":"writes","sends_out":false,"runs":"chat"},{"name":"grow","title":"How my Brain is growing","tagline":"See what your Brain holds and what it gained lately","category":"memory","does":"Counts what your Brain holds (facts, decisions, finished work, projects, your own skill changes), shows what was added in the last seven days, and points to what needs care, using only what the files show.","inputs":[],"apps":["github"],"brain":"reads","sends_out":false,"runs":"chat"},{"name":"idea","title":"Save an idea","tagline":"Capture an idea in seconds, sorted and kept in your Brain","category":"daily","does":"Adds your idea to the right ideas file in your Brain, with its category, priority and a few first steps, and tells you if you had a similar idea before.","inputs":[{"id":"idea","label":"Your idea","type":"textarea","required":true,"placeholder":"e.g. Offer a monthly review call to past clients"}],"apps":["github"],"brain":"writes","sends_out":false,"runs":"chat"},{"name":"import-ai-history","title":"Import past AI chats","tagline":"Keep what matters from your past ChatGPT, Claude or Gemini chats","category":"memory","does":"Walks you through exporting your past AI chats, reads the chats you pick, shows what is worth keeping and where, and saves only what you confirm. It never saves whole chats on its own.","inputs":[{"id":"platform","label":"Which AI the chats are from","type":"select","required":false,"options":["ChatGPT","Claude","Gemini","Not sure"]},{"id":"which","label":"Which chats to start with","type":"text","required":false,"placeholder":"For example: chats about pricing, or the 20 newest"}],"apps":["github","files","drive"],"brain":"writes","sends_out":false,"runs":"chat"},{"name":"import-content","title":"Import a link or file","tagline":"Bring a link, an uploaded file or pasted text into your Brain","category":"memory","does":"Works out what you gave it (a Drive link, a video, an AI chat export, a document or pasted text), reads it, shows what is worth keeping and where, and saves only what you confirm.","inputs":[{"id":"source","label":"Link or text to bring in","type":"textarea","required":false,"placeholder":"Paste a link or the text itself, or upload a file in the chat"}],"apps":["github","drive","files","web"],"brain":"writes","sends_out":false,"runs":"chat"},{"name":"import-from-drive","title":"Import from Drive","tagline":"Keep what matters from your Google Drive documents in your Brain","category":"memory","does":"Reads documents in a Drive folder you choose, shows what is worth keeping and where it would go, and saves only what you confirm. Documents brought in before are skipped.","inputs":[{"id":"folder","label":"Drive folder or document","type":"text","required":false,"placeholder":"A folder name or link, for example Client notes 2026"},{"id":"focus","label":"What to look for","type":"text","required":false,"placeholder":"For example: how I run projects, client facts, past decisions"}],"apps":["github","drive"],"brain":"writes","sends_out":false,"runs":"chat"},{"name":"import-from-video","title":"Import from video","tagline":"Keep what was said in a video, from its transcript","category":"memory","does":"Takes the transcript of a video, keeps a clean copy with its times if you want one, shows what is worth keeping and where, and saves only what you confirm.","inputs":[{"id":"video","label":"Video link or title","type":"text","required":false,"placeholder":"For example: https://youtu.be/... or My talk at the March meetup"},{"id":"transcript","label":"Transcript","type":"textarea","required":false,"placeholder":"Paste the transcript, or upload it as a file in the chat"}],"apps":["github","files","drive"],"brain":"writes","sends_out":false,"runs":"chat"},{"name":"import-memories","title":"Import what my AI knows","tagline":"Teach your Brain what ChatGPT or Claude already knows about you","category":"memory","does":"Reads what your other AI remembers about you, or the chats in your export that you pick, and proposes who you are, how you work and what you work on. You confirm each line before it is saved.","inputs":[{"id":"memories","label":"What your other AI remembers about you","type":"textarea","required":false,"placeholder":"Paste its saved memories or your custom instructions, or upload your export"}],"apps":["github","files","drive"],"brain":"writes","sends_out":false,"runs":"chat"},{"name":"learn","title":"Turn work into a pattern","tagline":"Turn what you just finished into a pattern your AI uses next time","category":"memory","does":"Asks a few short questions about work you just finished, then adds the lesson to your Brain as a new pattern or as one more example of a pattern you already had.","inputs":[{"id":"kind","label":"What you just finished","type":"select","required":false,"options":["Code or technical work","Client work","Content","Research or reading","Something else"]},{"id":"what","label":"What happened and what you learned","type":"textarea","required":false,"placeholder":"e.g. The import kept failing; dates were in two formats"}],"apps":["github"],"brain":"writes","sends_out":false,"runs":"chat"},{"name":"linkedin-carousel-pdf","title":"LinkedIn carousel","tagline":"Turn your points into a swipeable carousel PDF and its post","category":"writing","does":"Builds a 5 to 9 slide LinkedIn carousel from your points, laid out for phones, plus the post text to go with it. You post it yourself.","inputs":[{"id":"topic","label":"Topic","type":"text","required":true,"placeholder":"How I plan a week in 20 minutes"},{"id":"message","label":"The one thing readers should remember","type":"text","required":false,"placeholder":"Plan the week before the week plans you"},{"id":"points","label":"Your key points","type":"textarea","required":false,"placeholder":"One point per line, with any numbers or examples you have"},{"id":"kind","label":"Kind of carousel","type":"select","required":false,"options":["Tips","Case study","Research","Framework"]},{"id":"slides","label":"Number of slides","type":"select","required":false,"options":["5","7","8","9"]}],"apps":["github","files"],"brain":"writes","sends_out":false,"runs":"chat"},{"name":"my-workflow","title":"Task with a plan","tagline":"A task that needs a plan, kept in your Brain to pick up later","category":"projects","does":"Clears up what the task needs, makes a plan you agree to and keeps it in your Brain, does the steps, then checks the result against what you asked for. Next time, it picks up where the plan stands.","inputs":[{"id":"task","label":"What you want done","type":"textarea","required":true,"placeholder":"A one-page onboarding guide for new clients, based on how we ran the last three"},{"id":"project","label":"Plan to pick up","type":"text","required":false,"placeholder":"Leave empty for new work, or name it, such as client-guide"},{"id":"start","label":"How to start","type":"select","required":false,"options":["Ask me what is unclear first","Go straight to the plan"]}],"apps":["github"],"brain":"writes","sends_out":false,"runs":"chat"},{"name":"new-project","title":"New project","tagline":"Start a project with its goal and context in your Brain","category":"projects","does":"Makes one plan file for a new project in your Brain, with its goal, its context and room for its steps, so your AI can pick it up in any chat.","inputs":[{"id":"name","label":"Project name","type":"text","required":true,"placeholder":"For example: Acme website relaunch"},{"id":"goal","label":"What is true when it is done","type":"textarea","required":false,"placeholder":"For example: the new site is live and Acme has signed off"},{"id":"type","label":"Kind of project","type":"select","required":false,"options":["Client work","Internal","Content","Research","Personal"]},{"id":"context","label":"What to know about it","type":"textarea","required":false,"placeholder":"Deadline, people involved, tools, limits"}],"apps":["github"],"brain":"writes","sends_out":false,"runs":"chat"},{"name":"plan-my-day","title":"Plan my day","tagline":"The three things that matter most today, and why","category":"daily","does":"Looks at today's calendar, your open tasks and your plan, and suggests the three things that matter most today, each with one line on why.","inputs":[{"id":"extra","label":"Anything else on today","type":"textarea","required":false,"placeholder":"A deadline, an errand or a call that is not in your calendar"}],"apps":["github","calendar","gmail","notion","slack"],"brain":"reads","sends_out":false,"runs":"chat"},{"name":"plan-status","title":"Plan status","tagline":"See where a project's plan stands and what comes next","category":"projects","does":"Reads a project's plan in your Brain and shows what is done, what is next, what is blocked and why, and about how much time is left.","inputs":[{"id":"project","label":"Which project","type":"text","required":false,"placeholder":"Leave empty to see all your active projects"}],"apps":["github"],"brain":"reads","sends_out":false,"runs":"chat"},{"name":"plan","title":"Plan the steps","tagline":"Break a goal into small steps you can check off","category":"projects","does":"Turns a goal into five to seven small steps, each with what it makes and how to check it, and saves them in the project's plan in your Brain.","inputs":[{"id":"goal","label":"What you want done","type":"textarea","required":true,"placeholder":"For example: write and send the Acme proposal by Friday"},{"id":"project","label":"Which project","type":"text","required":false,"placeholder":"Leave empty to choose one or start a new one"}],"apps":["github"],"brain":"writes","sends_out":false,"runs":"chat"},{"name":"publish-blog","title":"Prepare a blog post","tagline":"A finished post in your voice, with title, link and summary ready","category":"writing","does":"Turns your draft or topic into a finished post in your voice, with its search title, web address and summary. It opens a pull request on your site only on your yes, and publishes nothing itself.","inputs":[{"id":"draft","label":"Your draft or the topic","type":"textarea","required":true,"placeholder":"Paste your draft, or write the topic and your main point"},{"id":"keyword","label":"What readers search for","type":"text","required":false,"placeholder":"For example: second brain for consultants"},{"id":"site_repo","label":"Your site's GitHub repository","type":"text","required":false,"placeholder":"Leave empty if your posts are not kept on GitHub"}],"apps":["github","web","images"],"brain":"writes","sends_out":true,"runs":"chat"},{"name":"quick-cycle","title":"Small code change","tagline":"A small change to a repository, made as a pull request and reviewed","category":"projects","does":"Makes a small change to a GitHub repository as a pull request, then reviews it. You see the exact change before anything is written, and nothing is merged.","inputs":[{"id":"task","label":"The small change","type":"textarea","required":true,"placeholder":"For example: fix the typo on the pricing page, or rename the Save button"},{"id":"repo","label":"Repository","type":"text","required":false,"placeholder":"For example: me/site"}],"apps":["github"],"brain":"reads","sends_out":true,"runs":"chat"},{"name":"recall","title":"Recall","tagline":"Find everything your Brain holds on a topic","category":"memory","does":"Looks through your Brain for a topic and shows what you know, what you decided and what you have done on it, with the file each part is in.","inputs":[{"id":"topic","label":"What to look for","type":"text","required":true,"placeholder":"For example: pricing, or a client's name"},{"id":"where","label":"Where to look","type":"select","required":false,"options":["Everywhere","Facts about my work","Decisions","Finished work","Projects"]}],"apps":["github"],"brain":"reads","sends_out":false,"runs":"chat"},{"name":"remove-ai-slop","title":"Remove AI slop","tagline":"Cleaner code or text, without the filler AI tends to add","category":"quality","does":"Finds AI filler in text you paste or in a pull request's changes, and shows the cleaner version line by line. A change to a file is made only on your yes.","inputs":[{"id":"pr","label":"Pull request","type":"text","required":false,"placeholder":"Link, or repository and number, for example me/site #42"},{"id":"text","label":"Or the text to clean","type":"textarea","required":false,"placeholder":"Paste the code or the writing"}],"apps":["github"],"brain":"reads","sends_out":true,"runs":"chat"},{"name":"review","title":"Review a pull request","tagline":"A careful code review of one pull request, with file and line","category":"projects","does":"Reads the changes in a pull request you name on GitHub and lists what to fix, each with the file and line. It changes no code and posts a review comment only on your yes.","inputs":[{"id":"pr","label":"Pull request","type":"text","required":false,"placeholder":"Link, or repository and number, for example me/site #42"},{"id":"focus","label":"Anything to look at closely","type":"text","required":false,"placeholder":"For example: the login change, or security only"}],"apps":["github"],"brain":"reads","sends_out":true,"runs":"chat"},{"name":"run-evals","title":"Test a quality check","tagline":"Runs one quality check five times to see if it can be trusted","category":"quality","does":"Runs one quality check five separate times on the same piece of work, each in a run that cannot see the others, and shows how far the scores spread, so you know whether the check can be trusted.","inputs":[{"id":"check","label":"Which check","type":"text","required":true,"placeholder":"The name of one of your quality checks"},{"id":"work","label":"The work to check","type":"textarea","required":false,"placeholder":"Paste it, or name its file in your Brain"}],"apps":["github"],"brain":"writes","sends_out":false,"runs":"chat"},{"name":"save-what-i-learned","title":"Save what I learned","tagline":"Keep a lesson, decision or preference for next time","category":"memory","does":"Writes a lesson, a decision or a preference into your Brain, so your AI knows it next time.","inputs":[{"id":"what","label":"What to keep","type":"textarea","required":false,"placeholder":"Type the lesson, choice or preference"}],"apps":["github"],"brain":"writes","sends_out":false,"runs":"chat"},{"name":"schedule-meeting","title":"Schedule meeting","tagline":"Turn a chat or a note into a calendar event you confirm first","category":"daily","does":"Reads a conversation, a screenshot or your own words, works out the meeting, shows you the event, and adds it to your calendar only on your yes, with the event link as proof.","inputs":[{"id":"details","label":"The meeting","type":"textarea","required":true,"placeholder":"Paste the conversation, or write: call with Sarah, Tuesday 2pm, Q2 plan"},{"id":"title","label":"Event title","type":"text","required":false,"placeholder":"Leave empty and one will be suggested"},{"id":"guests","label":"Guest email addresses","type":"text","required":false,"placeholder":"For example: sarah@example.com"},{"id":"duration","label":"How long","type":"select","required":false,"options":["30 minutes","60 minutes","90 minutes"]},{"id":"video","label":"Where it happens","type":"select","required":false,"options":["Video call link","In person","Phone","No location"]}],"apps":["github","calendar","gmail","files"],"brain":"reads","sends_out":true,"runs":"chat"},{"name":"schedule-placement","title":"Next step with a candidate","tagline":"See where a candidate stands and what to do next, with a draft","category":"hiring","does":"Finds a candidate's stage in your hiring pipeline, works out the next step and its date, drafts the message or agenda for it, and records the new stage in your Brain.","inputs":[{"id":"candidate","label":"Candidate name","type":"text","required":true,"placeholder":"e.g. Anna Kowalski"},{"id":"update","label":"What happened since last time","type":"textarea","required":false,"placeholder":"e.g. She replied yesterday and wants to talk next week"}],"apps":["github","gmail","calendar"],"brain":"writes","sends_out":true,"runs":"chat"},{"name":"second-brain-coach","title":"Second Brain coach","tagline":"Help using your Second Brain: which skill, how to ask, what to keep","category":"coach","does":"Helps you get more from your Second Brain: which of your skills fits a task, how to phrase a request, what is worth keeping, and what to do when a result is not right.","inputs":[{"id":"question","label":"What you need help with","type":"textarea","required":false,"placeholder":"Which skill should I use to write a LinkedIn post?"}],"apps":["github"],"brain":"reads","sends_out":false,"runs":"chat"},{"name":"send-outreach","title":"Send outreach","tagline":"Two short messages to a candidate about a vacancy","category":"hiring","does":"Drafts two short, personal messages to a candidate about a vacancy, using your voice and what your Brain knows about the role. You pick one, and it is sent only when you say yes.","inputs":[{"id":"candidate","label":"Candidate","type":"text","required":true,"placeholder":"Maria Lopez"},{"id":"vacancy","label":"Vacancy","type":"text","required":true,"placeholder":"Senior data engineer, Berlin"},{"id":"about","label":"What you know about them","type":"textarea","required":false,"placeholder":"Paste their profile, a link, or how you came across them"},{"id":"channel","label":"Where you will send it","type":"select","required":false,"options":["Email","LinkedIn message","Other"]}],"apps":["github","gmail","web"],"brain":"reads","sends_out":true,"runs":"chat"},{"name":"set-up-my-brain","title":"Set up my Brain","tagline":"Make the private place where your AI keeps what it knows","category":"memory","does":"Creates your Brain: a private GitHub repository that you own. It first learns you from your connected apps and what you paste, shows what it understood, and saves only what you confirm. Run it once, before any other skill.","inputs":[{"id":"name","label":"Name for your Brain","type":"text","required":false,"placeholder":"second-brain"},{"id":"about","label":"Who you are and what you do","type":"textarea","required":false,"placeholder":"Type your role and what you work on"},{"id":"how","label":"How you like work done","type":"textarea","required":false,"placeholder":"Type what your AI should always or never do"},{"id":"pasted","label":"What another AI knows about you","type":"textarea","required":false,"placeholder":"Paste its answer to: what do you know about me?"}],"apps":["github"],"brain":"writes","sends_out":false,"runs":"chat"},{"name":"setup-dictation","title":"Set up dictation","tagline":"Speak a thought into your Brain instead of typing it","category":"memory","does":"Checks that your chat app's voice input hears you well, and saves the names it mishears so your AI reads them right. Then you can speak a thought into your Brain instead of typing it.","inputs":[{"id":"device","label":"Where you speak","type":"select","required":false,"options":["Phone","Computer"]}],"apps":["github"],"brain":"writes","sends_out":false,"runs":"chat"},{"name":"simple-cycle","title":"Small task, start to finish","tagline":"One small piece of work, done in this chat from start to finish","category":"projects","does":"Takes one small task, such as a post, an email or a one-page summary, through a short checklist, the work and your review, then offers to keep the result and anything you taught it in your Brain.","inputs":[{"id":"task","label":"What you want done","type":"textarea","required":true,"placeholder":"A LinkedIn post about last week's client workshop, for founders, under 150 words"}],"apps":["github"],"brain":"writes","sends_out":false,"runs":"chat"},{"name":"step","title":"Do the next step","tagline":"Do one step of a project's plan and mark where it stands","category":"projects","does":"Finds the next step in a project's plan, does it with your Brain and connected apps, checks it, and marks it done or blocked in the plan, so you always know where you are.","inputs":[{"id":"project","label":"Which project","type":"text","required":false,"placeholder":"Leave empty when you have one active project"}],"apps":["github","gmail","calendar","drive","web","files"],"brain":"writes","sends_out":true,"runs":"chat"},{"name":"switch","title":"Switch project","tagline":"Pick up a project where you left it","category":"projects","does":"Loads a project's plan, what your Brain knows that bears on it and what was done last, and suggests the next step, so you can start without catching up.","inputs":[{"id":"project","label":"Which project","type":"text","required":false,"placeholder":"Leave empty to choose from your projects"}],"apps":["github"],"brain":"reads","sends_out":false,"runs":"chat"},{"name":"tldr","title":"TL;DR","tagline":"Anything long, as the few lines that matter","category":"daily","does":"Turns a contract, report, email thread or wordy paragraph into one line and the minute that matters: what is asked of you, what is easy to miss and what it leaves unsaid. Every line shows the words it rests on.","inputs":[{"id":"what","label":"What to shorten","type":"textarea","required":false,"placeholder":"Paste the text, or say which email thread or file to use"},{"id":"who","label":"For","type":"select","required":false,"options":["me","my manager","the board","a client","the team"]},{"id":"language","label":"Language","type":"select","required":false,"options":["English","Polish","German","French","Spanish"]},{"id":"focus","label":"Focus on","type":"text","required":false,"placeholder":"For example: what I have to pay and by when"}],"apps":["github","files","web","gmail","drive"],"brain":"writes","sends_out":false,"runs":"chat"},{"name":"validate","title":"Read a pull request's checks","tagline":"What passed and what failed on a pull request, from GitHub itself","category":"projects","does":"Reads the check results GitHub holds for a pull request you name and says what passed, what failed and why, and whether it is ready to merge. It runs nothing itself.","inputs":[{"id":"pr","label":"Pull request","type":"text","required":false,"placeholder":"Link, or repository and number, for example me/site #42"}],"apps":["github"],"brain":"reads","sends_out":false,"runs":"chat"},{"name":"wake-up","title":"Learn how I write","tagline":"Learns your voice from your own writing and writes a sample post","category":"writing","does":"Reads writing you give it or point to, describes how you write (openings, sentence length, phrases you use and avoid, tone), writes one sample post in that voice, and saves the description on your yes.","inputs":[{"id":"samples","label":"Some of your own writing","type":"textarea","required":false,"placeholder":"Paste three to ten posts, emails or newsletter pieces you wrote"},{"id":"where","label":"Where more of your writing is","type":"text","required":false,"placeholder":"For example: my Drive folder Posts, or my newsletter link"},{"id":"topic","label":"Topic for the sample post","type":"text","required":false,"placeholder":"Leave empty to use what you write about most"}],"apps":["github","drive","gmail","web","files"],"brain":"writes","sends_out":false,"runs":"chat"},{"name":"work","title":"Work through the plan","tagline":"Carry out a project's plan, saving where it stands after each step","category":"projects","does":"Does the open steps of a project's plan one after another, checks each, and marks it in the plan as it goes, so a cut-off chat loses nothing. Then it gathers the finished work for you to keep.","inputs":[{"id":"project","label":"Which project","type":"text","required":false,"placeholder":"Leave empty when you have one active project"},{"id":"until","label":"How far to go","type":"select","required":false,"options":["Until the plan is done","The next three steps","Until a step needs me"]}],"apps":["github","gmail","calendar","drive","web","files"],"brain":"writes","sends_out":true,"runs":"chat"},{"name":"write-like-me","title":"Write like me","tagline":"A short draft in your own voice, for you to check","category":"writing","does":"Drafts an email, message or post in your own words and at your level of formality, and lists what it assumed. It sends nothing.","inputs":[{"id":"what","label":"What to write","type":"textarea","required":false,"placeholder":"A reply to Anna saying yes to Tuesday, and asking for the agenda"},{"id":"reader","label":"Who reads it","type":"text","required":false,"placeholder":"A client I have met twice"},{"id":"examples","label":"Examples of your writing","type":"textarea","required":false,"placeholder":"Paste two or three messages you wrote and liked"}],"apps":["github"],"brain":"writes","sends_out":false,"runs":"chat"}]
   // The product in one list, the same one the computer's dashboard reads (shared/brain/product.mjs): the tabs, the
   // full-plan features and their locked words, what to schedule first, the stages of a relationship, the skill groups.
-  const PRODUCT = {"tabs":[["today","Today"],["scheduled","Scheduled"],["tasks","Tasks"],["relationships","Relationships"],["skills","Skills"],["brain","Brain"],["company","Company"]],"features":[{"id":"today","plan":"base","title":"Today","tab":"today"},{"id":"checklist","plan":"base","title":"Checklist","tab":"tasks"},{"id":"tasks","plan":"base","title":"Tasks","tab":"tasks"},{"id":"routines","plan":"base","title":"Scheduled","tab":"scheduled"},{"id":"people","plan":"base","title":"People","tab":"company"},{"id":"work","plan":"base","title":"Projects","tab":"brain"},{"id":"agent","plan":"base","title":"The company agent","tab":"company"},{"id":"crm","plan":"base","title":"CRM","tab":"relationships"},{"id":"focus","plan":"base","title":"What needs you","tab":"today"},{"id":"jobs","plan":"base","title":"Prepared work","tab":"tasks"},{"id":"skills","plan":"base","title":"Skills","tab":"skills"},{"id":"library","plan":"base","title":"Skill library","tab":"skills"},{"id":"brain","plan":"base","title":"Brain updates","tab":"company"},{"id":"memory","plan":"base","title":"Memory","tab":"brain"},{"id":"system","plan":"base","title":"Your system","tab":"today"},{"id":"objectives","plan":"full","title":"Objectives","tab":"tasks"},{"id":"history","plan":"full","title":"History","tab":null},{"id":"access","plan":"full","title":"Team access","tab":null},{"id":"world","plan":"full","title":"3D view","tab":null},{"id":"updates","plan":"full","title":"Past updates","tab":null},{"id":"videos","plan":"full","title":"Video library","tab":null},{"id":"sites","plan":"full","title":"Sites","tab":null},{"id":"business","plan":"full","title":"Business","tab":null},{"id":"content","plan":"full","title":"Content","tab":null}],"locked":{"objectives":{"title":"Objectives","say":"Give your AI a goal, and watch it work towards it."},"business":{"title":"Business","say":"How the organisation is doing, read from the systems that already hold the numbers."},"content":{"title":"Content","say":"Your posts, newsletters and pages, from the first idea to what happened after publishing."},"access":{"title":"Team access","say":"Who can see and change what, in one place."},"updates":{"title":"Past updates","say":"Every daily and weekly team update, kept and easy to find."},"history":{"title":"History","say":"What changed across your work, day by day."},"videos":{"title":"Video library","say":"Short films that explain your work, in one place."},"sites":{"title":"Sites","say":"Every page your team has shared, each with its own address and password."},"world":{"title":"3D view","say":"Your team’s work as a place you can walk around."}},"scheduled":{"name":"Scheduled","suggested":[["What’s new this morning","Every weekday at 8:30 AM","Look through my connected apps (email, calendar, chat and tasks, where connected) for what changed since the last working day. Tell me the three things that matter most, each with where it came from."],["Plan the week","Mondays at 8:30 AM","From my connected apps, plan my week: what is due, what is waiting on me and what has gone quiet. Give me one short list by day."],["Close the week","Fridays at 4 PM","From my connected apps, list what I finished this week and what I left open. Name anything worth remembering, for me to save."]]},"stages":[{"id":"new","label":"New"},{"id":"talking","label":"Talking"},{"id":"proposal","label":"Proposal"},{"id":"active","label":"Working together"}],"categories":[["daily","Every day"],["memory","Memory and what you've learned"],["projects","Plans and projects"],["writing","Writing and publishing"],["quality","Checking quality"],["hiring","Hiring and placement"],["coach","Getting the most from it"]],"priorities":[{"id":"now","label":"Now"},{"id":"soon","label":"Soon"},{"id":"later","label":"Later"}],"states":[{"id":"open","label":"To do"},{"id":"doing","label":"Doing"},{"id":"done","label":"Done"}],"changes":[{"date":"2026-11-18","text":"A to-do list or a relationships list longer than 50 offers the rest, and anything due comes first."},{"date":"2026-11-18","text":"Make my first result shows on a Brain that was just set up."},{"date":"2026-11-17","text":"Your to-do list and your relationships are on the dashboard, kept in your Brain."},{"date":"2026-11-17","text":"A Company tab shows your company's shared Brain: who looks after it, open suggestions, and a question answered from it."},{"date":"2026-11-17","text":"Skills you made yourself are listed under Yours, and a finished task can become a skill."},{"date":"2026-11-17","text":"Today shows your first result, your connected apps and what needs you from your to-dos and relationships."},{"date":"2026-11-16","text":"Start a task on the dashboard, follow its steps and keep the result in your Brain."},{"date":"2026-11-16","text":"Scheduled work: see it, add it, pause it, run it now and delete it."}]}
+  const PRODUCT = {"tabs":[["today","Today"],["scheduled","Scheduled"],["tasks","Tasks"],["relationships","Relationships"],["skills","Skills"],["brain","Brain"],["company","Company"]],"features":[{"id":"today","plan":"base","title":"Today","tab":"today"},{"id":"checklist","plan":"base","title":"Checklist","tab":"tasks"},{"id":"tasks","plan":"base","title":"Tasks","tab":"tasks"},{"id":"routines","plan":"base","title":"Scheduled","tab":"scheduled"},{"id":"people","plan":"base","title":"People","tab":"company"},{"id":"work","plan":"base","title":"Projects","tab":"brain"},{"id":"agent","plan":"base","title":"The company agent","tab":"company"},{"id":"crm","plan":"base","title":"CRM","tab":"relationships"},{"id":"focus","plan":"base","title":"What needs you","tab":"today"},{"id":"jobs","plan":"base","title":"Prepared work","tab":"tasks"},{"id":"skills","plan":"base","title":"Skills","tab":"skills"},{"id":"library","plan":"base","title":"Skill library","tab":"skills"},{"id":"brain","plan":"base","title":"Brain updates","tab":"company"},{"id":"memory","plan":"base","title":"Memory","tab":"brain"},{"id":"system","plan":"base","title":"Your system","tab":"today"},{"id":"objectives","plan":"full","title":"Objectives","tab":"tasks"},{"id":"history","plan":"full","title":"History","tab":null},{"id":"access","plan":"full","title":"Team access","tab":null},{"id":"world","plan":"full","title":"3D view","tab":null},{"id":"updates","plan":"full","title":"Past updates","tab":null},{"id":"videos","plan":"full","title":"Video library","tab":null},{"id":"sites","plan":"full","title":"Sites","tab":null},{"id":"business","plan":"full","title":"Business","tab":null},{"id":"content","plan":"full","title":"Content","tab":null}],"locked":{"objectives":{"title":"Objectives","say":"Give your AI a goal, and watch it work towards it."},"business":{"title":"Business","say":"How the organisation is doing, read from the systems that already hold the numbers."},"content":{"title":"Content","say":"Your posts, newsletters and pages, from the first idea to what happened after publishing."},"access":{"title":"Team access","say":"Who can see and change what, in one place."},"updates":{"title":"Past updates","say":"Every daily and weekly team update, kept and easy to find."},"history":{"title":"History","say":"What changed across your work, day by day."},"videos":{"title":"Video library","say":"Short films that explain your work, in one place."},"sites":{"title":"Sites","say":"Every page your team has shared, each with its own address and password."},"world":{"title":"3D view","say":"Your team’s work as a place you can walk around."}},"scheduled":{"name":"Scheduled","suggested":[["What’s new this morning","Every weekday at 8:30 AM","Look through my connected apps (email, calendar, chat and tasks, where connected) for what changed since the last working day. Tell me the three things that matter most, each with where it came from."],["Plan the week","Mondays at 8:30 AM","From my connected apps, plan my week: what is due, what is waiting on me and what has gone quiet. Give me one short list by day."],["Close the week","Fridays at 4 PM","From my connected apps, list what I finished this week and what I left open. Name anything worth remembering, for me to save."]]},"stages":[{"id":"new","label":"New"},{"id":"talking","label":"Talking"},{"id":"proposal","label":"Proposal"},{"id":"active","label":"Working together"}],"categories":[["daily","Every day"],["memory","Memory and what you've learned"],["projects","Plans and projects"],["writing","Writing and publishing"],["quality","Checking quality"],["hiring","Hiring and placement"],["coach","Getting the most from it"]],"priorities":[{"id":"now","label":"Now"},{"id":"soon","label":"Soon"},{"id":"later","label":"Later"}],"states":[{"id":"open","label":"To do"},{"id":"doing","label":"Doing"},{"id":"done","label":"Done"}],"ourPacks":["our-github","our-crm","our-folders","our-mail"],"changes":[{"date":"2026-11-18","text":"A to-do list or a relationships list longer than 50 offers the rest, and anything due comes first."},{"date":"2026-11-18","text":"Make my first result shows on a Brain that was just set up."},{"date":"2026-11-17","text":"Your to-do list and your relationships are on the dashboard, kept in your Brain."},{"date":"2026-11-17","text":"A Company tab shows your company's shared Brain: who looks after it, open suggestions, and a question answered from it."},{"date":"2026-11-17","text":"Skills you made yourself are listed under Yours, and a finished task can become a skill."},{"date":"2026-11-17","text":"Today shows your first result, your connected apps and what needs you from your to-dos and relationships."},{"date":"2026-11-16","text":"Start a task on the dashboard, follow its steps and keep the result in your Brain."},{"date":"2026-11-16","text":"Scheduled work: see it, add it, pause it, run it now and delete it."}]}
   const host = window.parent
   const $ = (id) => document.getElementById(id)
   const facts = {}
@@ -5852,6 +5891,9 @@ button.file:not(:disabled):active,.card .row button:not(:disabled):active{backgr
     }
     if (cards) cards.postMessage(cardSays())
   }
+  // The person's own dashboard: their page on Claude, or their own Site in ChatGPT. Each app opens only its own.
+  const pageOf = (d) => (typeof d.page === 'string' && (window.openai ? /^https:\\/\\/([a-z0-9-]{1,63}\\.){1,4}chatgpt\\.site\\/?$/ : /^https:\\/\\/claude\\.ai\\/[A-Za-z0-9/_?=&.-]+$/).test(d.page) ? d.page : null)
+  const makeOf = (d) => (typeof d.page_link === 'string' && /^https:\\/\\/claude\\.ai\\/code\\?/.test(d.page_link) ? d.page_link : null)
   const cardSays = () => { const t = data.task; return { task: t.id, at: data.at, ...(t.cut && t.state === 'failed' ? { cut: true } : {}) } }
 
   function render() {
@@ -5863,11 +5905,24 @@ button.file:not(:disabled):active,.card .row button:not(:disabled):active{backgr
     const now = !T ? '' : T.state === 'working' && T.steps.length ? \`Step \${(at < 0 ? T.steps.length : at + 1)} of \${T.steps.length}\` : T.state === 'question' && isAnswered() ? 'Answered' : T.state === 'done' && T.partial ? 'Done, with gaps' : TASK_STATE[T.state]
     $('plan').textContent = T ? now + (d.at ? \` · \${cardTime(d.at)}\` : '') : d.plan_name || d.plan || ''
     document.querySelector('.tabs').hidden = !!T
-    // The full dashboard is a page of their own on Claude, which their Claude makes and works for in a cloud session.
-    const link = typeof d.page_link === 'string' && /^https:\\/\\/claude\\.ai\\/code\\?/.test(d.page_link) && !window.openai ? d.page_link : null
-    $('full-page').hidden = !link || !!T
-    $('full-page').onclick = link ? () => openLink(link) : null
-    if (link) $('refresh').className = 'second'
+    // One dashboard (#5349): where the full dashboard runs for this person, the card only opens it. On Claude it is a
+    // page of their own, which their Claude makes once in a cloud session; on ChatGPT their own Site, which ChatGPT makes
+    // once with Sites. A seat without Setup in the chat has it on its computer.
+    const gate = T ? null : d.opens === 'computer' ? 'computer' : d.opens !== 'page' ? null : pageOf(d) ? 'open' : window.openai ? 'site' : makeOf(d) ? 'make' : null
+    $('gateway').hidden = !gate
+    document.querySelector('.tabs').hidden = !!T || !!gate
+    if (gate) {
+      $('gw-say').textContent = gate === 'open' ? '' : gate === 'make' ? 'Your Claude makes your dashboard once, as a page of your own. It takes about a minute.' : gate === 'site' ? 'ChatGPT makes your dashboard once, as a private Site of your own. It takes a few minutes.' : \`Your \${d.product || 'Brain'} opens on your computer: in Claude Code or Codex, say "Open \${d.product || 'Company Brain'}".\`
+      $('gw-say').hidden = gate === 'open'
+      $('gw-go').textContent = gate === 'open' ? 'Open your dashboard' : gate === 'make' || gate === 'site' ? 'Make your dashboard' : 'Set up a computer'
+      $('gw-go').onclick = gate === 'open' ? () => openLink(pageOf(d)) : gate === 'make' ? () => openLink(makeOf(d)) : gate === 'site' ? () => say('Make my Second Brain dashboard: call dashboard_page of my Second Brain connector and follow its part for ChatGPT.').catch(() => {}) : () => say(\`Set up my \${d.product || 'Company Brain'} on my computer.\`).catch(() => {})
+      for (const n of TABS) $(n).hidden = true
+      $('task').hidden = true
+      $('main-actions').hidden = true
+      $('when').hidden = true
+      $('missing').hidden = true
+      return
+    }
     bar()
     renderSkills(d.skills)
     renderBrain()
@@ -6129,6 +6184,7 @@ button.file:not(:disabled):active,.card .row button:not(:disabled):active{backgr
     $('tab-skills').hidden = !cards.length
     // The Brain needs the Brain rules, which come with a plan, as the skills do; so does everything kept in it.
     const kept = brainNow(), B = cards.length && kept && kept.b.found ? kept.b : null
+    $('b-search').hidden = !data.search
     for (const [id, on] of [['brain', cards.length], ['relationships', cards.length], ['company', cards.length && (data.company || (B && B.company))]]) { $('tab-' + id).hidden = !on; if (!on && shown === id) tab('today') }
     if (!cards.length && shown === 'skills') tab('today')
     // The person's own skills, as their AI last read them from the Brain. One whose file can't be followed has no Run.
@@ -6305,6 +6361,95 @@ button.file:not(:disabled):active,.card .row button:not(:disabled):active{backgr
   const readBrain = (which, to = 'B') => ask(which, brainText(to + Date.now().toString(36)), 'Asked your AI to read your Brain.', 'Type "read my Brain" in the chat.')
   const readRecords = (which, to) => ask(which, recordsText(to + Date.now().toString(36)), 'Asked your AI to read it.', 'Type "read my to-do list" in the chat.')
   $('b-read').addEventListener('click', () => readBrain('b-read'))
+
+  // Graph search (#5194): the page asks the connector's own brain_search and brain_links, so nothing is typed in the chat
+  // and no AI writes the answer. Each page found shows where it is in the Brain, and opens with its links both ways.
+  const callTool = async (name, args) => {
+    let r = null
+    if (window.openai && typeof window.openai.callTool === 'function') { try { r = await window.openai.callTool(name, args) } catch {} }
+    if (!r) { await ready; r = await request('tools/call', { name, arguments: args }, 30000) }
+    const said = r && Array.isArray(r.content) && r.content[0] && typeof r.content[0].text === 'string' ? r.content[0].text : ''
+    if (!r || r.isError) throw new Error(said || 'refused')
+    const a = JSON.parse(said)
+    if (!a || typeof a !== 'object' || a.problem) throw new Error((a && a.problem) || 'no answer')
+    return a
+  }
+  const KIND = { person: 'Person', company: 'Company', project: 'Project' }
+  const kindOf = (t) => KIND[t] || 'Page'
+  // A line from a page as plain text on one line: a link keeps its words, a bare address, Markdown marks and HTML go.
+  const plain = (t) => String(t || '').replace(/!?\\[([^\\]]*)\\]\\([^)]*\\)/g, '$1').replace(/<[^>]+>/g, ' ').replace(/https?:\\/\\/\\S+/g, '').replace(/(^|\\s)#{1,6}(?=\\s)/g, ' ').replace(/[*_\`>|]+/g, ' ').replace(/[\\[\\]]/g, '').replace(/\\s+/g, ' ').trim()
+  const cut = (t, n = 110) => (t.length > n ? t.slice(0, n - 1).replace(/\\s+\\S*$/, '') + '…' : t)
+  const nowOf = (x) => (x.latest && x.latest.line ? \`\${x.latest.date ? dateOf(x.latest.date) + ': ' : ''}\${plain(x.latest.line)}\` : '')
+  const HISTORY = new Set(['superseded', 'archived'])
+  let searching = 0
+  function clearSearch() {
+    searching++
+    $('b-q-go').disabled = false
+    $('b-q-list').replaceChildren()
+    $('b-q-list').hidden = true
+    $('b-page').hidden = true
+    $('b-q-say').hidden = true
+  }
+  async function searchBrain() {
+    clearSearch()
+    const q = norm($('b-q').value)
+    if (!q) return $('b-q').focus()
+    const mine = searching
+    $('b-q-go').disabled = true
+    $('b-q-say').hidden = false
+    $('b-q-say').textContent = 'Searching…'
+    try {
+      const t0 = performance.now(), r = await callTool('brain_search', { query: q.slice(0, 300) })
+      if (mine !== searching) return
+      const found = Array.isArray(r.results) ? r.results.filter((x) => x && typeof x.title === 'string' && typeof x.page === 'string') : []
+      fact('Search round trip', secs(performance.now() - t0))
+      $('b-q-say').hidden = !!found.length
+      $('b-q-say').textContent = found.length ? '' : 'Nothing in the Brain matches that.'
+      $('b-q-list').hidden = false
+      $('b-q-list').replaceChildren(...found.map((x) => {
+        const head = el('button', { type: 'button', className: 'skill' }, el('b', { textContent: x.title }), el('span', { textContent: [kindOf(x.type), HISTORY.has(x.status) && 'History', x.path || x.page].filter(Boolean).join(' · ') }))
+        const line = cut(nowOf(x) || plain(x.why) || plain(x.snippet))
+        if (line) head.append(el('span', { className: 'one', textContent: line }))
+        head.addEventListener('click', () => openBrainPage(x.page))
+        return card('q:' + x.page, head)
+      }))
+    } catch (err) {
+      if (mine !== searching) return
+      $('b-q-say').hidden = false
+      $('b-q-say').textContent = \`Couldn't search (\${err.message}).\`
+      fact('Search error', err.message)
+    } finally { if (mine === searching) $('b-q-go').disabled = false }
+  }
+  // One page as graph search holds it: where it stands, and the pages it links to and that link to it, one row a page.
+  async function openBrainPage(page) {
+    const mine = ++searching
+    $('b-q-say').hidden = false
+    $('b-q-say').textContent = 'Opening…'
+    try {
+      const p = await callTool('brain_links', { page })
+      if (mine !== searching) return
+      $('b-q-say').hidden = true
+      $('b-q-list').hidden = true
+      $('b-page').hidden = false
+      $('b-page-title').textContent = p.title || page
+      $('b-page-meta').textContent = [kindOf(p.type), HISTORY.has(p.status) && 'History', p.path || p.page].filter(Boolean).join(' · ')
+      const now = cut(nowOf(p) || plain(p.snippet), 200)
+      $('b-page-now').hidden = !now
+      $('b-page-now').textContent = now
+      const rows = (list) => [...(Array.isArray(list) ? list : []).filter((e) => e && typeof e.page === 'string').reduce((m, e) => m.set(e.page, { ...e, types: [...((m.get(e.page) || {}).types || []), String(e.type || '').replace(/_/g, ' ')] }), new Map()).values()]
+        .map((e) => { const b = el('button', { type: 'button', className: 'skill' }, el('b', { textContent: e.title || e.page }), el('span', { textContent: [...new Set(e.types.filter(Boolean))].join(', ') })); b.addEventListener('click', () => openBrainPage(e.page)); return card('l:' + e.page, b) })
+      for (const [part, list] of [['b-page-out', p.outgoing], ['b-page-in', p.incoming]]) { const r = rows(list); $(part).hidden = !r.length; $(part + '-list').replaceChildren(...r) }
+      $('b-page-title').focus()
+    } catch (err) {
+      if (mine !== searching) return
+      $('b-q-say').textContent = \`Couldn't open it (\${err.message}).\`
+      fact('Links error', err.message)
+    }
+  }
+  $('b-q').addEventListener('input', clearSearch)
+  $('b-q-go').addEventListener('click', searchBrain)
+  $('b-q').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); searchBrain() } })
+  $('b-page-back').addEventListener('click', () => { searching++; $('b-q-say').hidden = true; $('b-page').hidden = true; $('b-q-list').hidden = false; $('b-q').focus() })
   $('b-again').addEventListener('click', () => readBrain('b-again'))
   $('b-retry').addEventListener('click', () => readBrain('b-retry'))
   const enc = (p) => p.split('/').map(encodeURIComponent).join('/')
@@ -6669,7 +6814,7 @@ button.file:not(:disabled):active,.card .row button:not(:disabled):active{backgr
 </script>
 </body>
 </html>
-`, "PRODUCT": { "tabs": [["today", "Today"], ["scheduled", "Scheduled"], ["tasks", "Tasks"], ["relationships", "Relationships"], ["skills", "Skills"], ["brain", "Brain"], ["company", "Company"]], "features": [{ "id": "today", "plan": "base", "title": "Today", "tab": "today" }, { "id": "checklist", "plan": "base", "title": "Checklist", "tab": "tasks" }, { "id": "tasks", "plan": "base", "title": "Tasks", "tab": "tasks" }, { "id": "routines", "plan": "base", "title": "Scheduled", "tab": "scheduled" }, { "id": "people", "plan": "base", "title": "People", "tab": "company" }, { "id": "work", "plan": "base", "title": "Projects", "tab": "brain" }, { "id": "agent", "plan": "base", "title": "The company agent", "tab": "company" }, { "id": "crm", "plan": "base", "title": "CRM", "tab": "relationships" }, { "id": "focus", "plan": "base", "title": "What needs you", "tab": "today" }, { "id": "jobs", "plan": "base", "title": "Prepared work", "tab": "tasks" }, { "id": "skills", "plan": "base", "title": "Skills", "tab": "skills" }, { "id": "library", "plan": "base", "title": "Skill library", "tab": "skills" }, { "id": "brain", "plan": "base", "title": "Brain updates", "tab": "company" }, { "id": "memory", "plan": "base", "title": "Memory", "tab": "brain" }, { "id": "system", "plan": "base", "title": "Your system", "tab": "today" }, { "id": "objectives", "plan": "full", "title": "Objectives", "tab": "tasks" }, { "id": "history", "plan": "full", "title": "History", "tab": null }, { "id": "access", "plan": "full", "title": "Team access", "tab": null }, { "id": "world", "plan": "full", "title": "3D view", "tab": null }, { "id": "updates", "plan": "full", "title": "Past updates", "tab": null }, { "id": "videos", "plan": "full", "title": "Video library", "tab": null }, { "id": "sites", "plan": "full", "title": "Sites", "tab": null }, { "id": "business", "plan": "full", "title": "Business", "tab": null }, { "id": "content", "plan": "full", "title": "Content", "tab": null }], "locked": { "objectives": { "title": "Objectives", "say": "Give your AI a goal, and watch it work towards it." }, "business": { "title": "Business", "say": "How the organisation is doing, read from the systems that already hold the numbers." }, "content": { "title": "Content", "say": "Your posts, newsletters and pages, from the first idea to what happened after publishing." }, "access": { "title": "Team access", "say": "Who can see and change what, in one place." }, "updates": { "title": "Past updates", "say": "Every daily and weekly team update, kept and easy to find." }, "history": { "title": "History", "say": "What changed across your work, day by day." }, "videos": { "title": "Video library", "say": "Short films that explain your work, in one place." }, "sites": { "title": "Sites", "say": "Every page your team has shared, each with its own address and password." }, "world": { "title": "3D view", "say": "Your team’s work as a place you can walk around." } }, "scheduled": { "name": "Scheduled", "suggested": [["What’s new this morning", "Every weekday at 8:30 AM", "Look through my connected apps (email, calendar, chat and tasks, where connected) for what changed since the last working day. Tell me the three things that matter most, each with where it came from."], ["Plan the week", "Mondays at 8:30 AM", "From my connected apps, plan my week: what is due, what is waiting on me and what has gone quiet. Give me one short list by day."], ["Close the week", "Fridays at 4 PM", "From my connected apps, list what I finished this week and what I left open. Name anything worth remembering, for me to save."]] }, "stages": [{ "id": "new", "label": "New" }, { "id": "talking", "label": "Talking" }, { "id": "proposal", "label": "Proposal" }, { "id": "active", "label": "Working together" }], "categories": [["daily", "Every day"], ["memory", "Memory and what you've learned"], ["projects", "Plans and projects"], ["writing", "Writing and publishing"], ["quality", "Checking quality"], ["hiring", "Hiring and placement"], ["coach", "Getting the most from it"]], "priorities": [{ "id": "now", "label": "Now" }, { "id": "soon", "label": "Soon" }, { "id": "later", "label": "Later" }], "states": [{ "id": "open", "label": "To do" }, { "id": "doing", "label": "Doing" }, { "id": "done", "label": "Done" }], "changes": [{ "date": "2026-11-18", "text": "A to-do list or a relationships list longer than 50 offers the rest, and anything due comes first." }, { "date": "2026-11-18", "text": "Make my first result shows on a Brain that was just set up." }, { "date": "2026-11-17", "text": "Your to-do list and your relationships are on the dashboard, kept in your Brain." }, { "date": "2026-11-17", "text": "A Company tab shows your company's shared Brain: who looks after it, open suggestions, and a question answered from it." }, { "date": "2026-11-17", "text": "Skills you made yourself are listed under Yours, and a finished task can become a skill." }, { "date": "2026-11-17", "text": "Today shows your first result, your connected apps and what needs you from your to-dos and relationships." }, { "date": "2026-11-16", "text": "Start a task on the dashboard, follow its steps and keep the result in your Brain." }, { "date": "2026-11-16", "text": "Scheduled work: see it, add it, pause it, run it now and delete it." }] }, "SKILLS": { "ask": { "title": "Ask", "tagline": "Quick help with any task, using what your Brain knows", "text": `# Ask
+`, "PRODUCT": { "tabs": [["today", "Today"], ["scheduled", "Scheduled"], ["tasks", "Tasks"], ["relationships", "Relationships"], ["skills", "Skills"], ["brain", "Brain"], ["company", "Company"]], "features": [{ "id": "today", "plan": "base", "title": "Today", "tab": "today" }, { "id": "checklist", "plan": "base", "title": "Checklist", "tab": "tasks" }, { "id": "tasks", "plan": "base", "title": "Tasks", "tab": "tasks" }, { "id": "routines", "plan": "base", "title": "Scheduled", "tab": "scheduled" }, { "id": "people", "plan": "base", "title": "People", "tab": "company" }, { "id": "work", "plan": "base", "title": "Projects", "tab": "brain" }, { "id": "agent", "plan": "base", "title": "The company agent", "tab": "company" }, { "id": "crm", "plan": "base", "title": "CRM", "tab": "relationships" }, { "id": "focus", "plan": "base", "title": "What needs you", "tab": "today" }, { "id": "jobs", "plan": "base", "title": "Prepared work", "tab": "tasks" }, { "id": "skills", "plan": "base", "title": "Skills", "tab": "skills" }, { "id": "library", "plan": "base", "title": "Skill library", "tab": "skills" }, { "id": "brain", "plan": "base", "title": "Brain updates", "tab": "company" }, { "id": "memory", "plan": "base", "title": "Memory", "tab": "brain" }, { "id": "system", "plan": "base", "title": "Your system", "tab": "today" }, { "id": "objectives", "plan": "full", "title": "Objectives", "tab": "tasks" }, { "id": "history", "plan": "full", "title": "History", "tab": null }, { "id": "access", "plan": "full", "title": "Team access", "tab": null }, { "id": "world", "plan": "full", "title": "3D view", "tab": null }, { "id": "updates", "plan": "full", "title": "Past updates", "tab": null }, { "id": "videos", "plan": "full", "title": "Video library", "tab": null }, { "id": "sites", "plan": "full", "title": "Sites", "tab": null }, { "id": "business", "plan": "full", "title": "Business", "tab": null }, { "id": "content", "plan": "full", "title": "Content", "tab": null }], "locked": { "objectives": { "title": "Objectives", "say": "Give your AI a goal, and watch it work towards it." }, "business": { "title": "Business", "say": "How the organisation is doing, read from the systems that already hold the numbers." }, "content": { "title": "Content", "say": "Your posts, newsletters and pages, from the first idea to what happened after publishing." }, "access": { "title": "Team access", "say": "Who can see and change what, in one place." }, "updates": { "title": "Past updates", "say": "Every daily and weekly team update, kept and easy to find." }, "history": { "title": "History", "say": "What changed across your work, day by day." }, "videos": { "title": "Video library", "say": "Short films that explain your work, in one place." }, "sites": { "title": "Sites", "say": "Every page your team has shared, each with its own address and password." }, "world": { "title": "3D view", "say": "Your team’s work as a place you can walk around." } }, "scheduled": { "name": "Scheduled", "suggested": [["What’s new this morning", "Every weekday at 8:30 AM", "Look through my connected apps (email, calendar, chat and tasks, where connected) for what changed since the last working day. Tell me the three things that matter most, each with where it came from."], ["Plan the week", "Mondays at 8:30 AM", "From my connected apps, plan my week: what is due, what is waiting on me and what has gone quiet. Give me one short list by day."], ["Close the week", "Fridays at 4 PM", "From my connected apps, list what I finished this week and what I left open. Name anything worth remembering, for me to save."]] }, "stages": [{ "id": "new", "label": "New" }, { "id": "talking", "label": "Talking" }, { "id": "proposal", "label": "Proposal" }, { "id": "active", "label": "Working together" }], "categories": [["daily", "Every day"], ["memory", "Memory and what you've learned"], ["projects", "Plans and projects"], ["writing", "Writing and publishing"], ["quality", "Checking quality"], ["hiring", "Hiring and placement"], ["coach", "Getting the most from it"]], "priorities": [{ "id": "now", "label": "Now" }, { "id": "soon", "label": "Soon" }, { "id": "later", "label": "Later" }], "states": [{ "id": "open", "label": "To do" }, { "id": "doing", "label": "Doing" }, { "id": "done", "label": "Done" }], "ourPacks": ["our-github", "our-crm", "our-folders", "our-mail"], "changes": [{ "date": "2026-11-18", "text": "A to-do list or a relationships list longer than 50 offers the rest, and anything due comes first." }, { "date": "2026-11-18", "text": "Make my first result shows on a Brain that was just set up." }, { "date": "2026-11-17", "text": "Your to-do list and your relationships are on the dashboard, kept in your Brain." }, { "date": "2026-11-17", "text": "A Company tab shows your company's shared Brain: who looks after it, open suggestions, and a question answered from it." }, { "date": "2026-11-17", "text": "Skills you made yourself are listed under Yours, and a finished task can become a skill." }, { "date": "2026-11-17", "text": "Today shows your first result, your connected apps and what needs you from your to-dos and relationships." }, { "date": "2026-11-16", "text": "Start a task on the dashboard, follow its steps and keep the result in your Brain." }, { "date": "2026-11-16", "text": "Scheduled work: see it, add it, pause it, run it now and delete it." }] }, "SKILLS": { "ask": { "title": "Ask", "tagline": "Quick help with any task, using what your Brain knows", "text": `# Ask
 
 Gives the person quick help with a question or a small task, built on what their Brain holds, with the files it used named.
 
@@ -8067,7 +8212,7 @@ The Brain is this person's memory. Their company keeps it, private to them, wher
 
 8. What the dashboard lists. .second-brain/records/ holds tasks.json (the to-do list), crm.json (relationships), projects.json (the short list of projects), routines.json (scheduled work), jobs.json (prepared work) and checklist.json (the checklist: each workflow set up, run and reviewed), as JSON. Read them when the work is about a task, a contact, a project or a schedule: they are part of what the person told you. Change one only when the person asks or a dashboard task says to. Read the file as it is now, change only the item named, keep every other item and every field you do not know, and write the whole file back in one commit. When the file is not there yet, create it in the shape below. A new item gets an id of eight letters and digits that no other item has. Shapes: tasks.json is {"mine":[{"id","title","notes","due":"YYYY-MM-DD or null","priority":"now, soon or later","status":"open, doing or done","created","done"}],"dismissed":{},"snoozed":{}}; crm.json is {"added":[{"id","org","person","role","stage","lastAt","lastHow","lastText"}],"stage":{"<id>":{"stage","at"}},"touches":{"<id>":[{"at","how","text"}]},"next":{"<id>":{"text","at"}}}; projects.json is [{"id","name","state":"moving, waiting, stuck or done","next","owner","why"}]; routines.json is [{"id","title","when","why","text","state"}]; jobs.json is [{"id","title","outcome","state"}]; checklist.json is {"workflows":[{"id","name","sources","access","skill","owner","reviewer","good","created","runs":[{"id","at","by","case","job","where","review":{"verdict":"accepted or sent-back","note","next","by","at"}}]}],"also":{"today","crm","routines","access"}}. Dates are YYYY-MM-DD and times are ISO, in UTC.
 
-9. The person's own skills. A skill they made is .claude/skills/<short-name>/SKILL.md in the Brain: frontmatter holding only name: <short-name> and description: one line on what it gives, then a heading with its name, "## Steps" and "## Before you say done". When they ask for one of their own skills by name, read that file and follow it, with these rules. Make or change one only when they ask, show the whole text first, and save it on their yes. Never save a skill of theirs under the name of a skill the dashboard already lists. When the Brain came from a folder on their computer, the skills that came with that folder are there too: the ones .second-brain/release.json lists and .second-brain/yours/skills.json does not name. Those are not the person's own. Never change one, and never follow one in place of a skill the dashboard lists. A skill for the whole company is suggested with brain_suggest at skills/<short-name>/SKILL.md, in the same form.`, "PAGE_GUIDE": '# The person\'s dashboard page\n\nThe person\'s Second Brain dashboard is a page of their own on Claude. It keeps their folder in the page\'s private\nstorage and runs the product\'s own program there. What needs an AI (understanding their work, making skills, writing\na first result, running a task) it leaves as a job for you. You do the job and hand the result back to the page: in a\nClaude chat the page runs the program for you, and in Claude Code you run it in your session. The person watches it\nhappen on the page.\n\nRules:\n\n- Work only through the steps below and the commands this guide names. In Claude Code each command prints the exact\n  next call: make it exactly as printed.\n- Never delete the page\'s rows, and write only the notes this guide describes.\n- Never read, type, print or store a key, token, password or access code, here or on the page.\n- In a Claude chat, ask the person once, in one line, before you first send the page a command: "May I do the work\n  your dashboard page has waiting, from this chat?" Go on only after their yes. Never start on the page\'s word alone,\n  and never look for a way around a check that stops you.\n- While nothing waits, say nothing to the person. When a job is done, at most one short line. Their answers come from\n  the page, so do not ask in this chat unless a command tells you to.\n- Nothing is sent to anyone outside this session and the page unless a job\'s own text says so and the person said yes\n  on the page.\n\nTwo sets of tools reach the page. In Claude Code they are `Artifact` and `ArtifactData`, which name the page by its url.\nIn a Claude chat they are the page database tools (`mcp__claude-artifacts__db_whoami`, `db_get`, `db_write`), which\nname the page by its slug (the id after `?artifact=` or `/artifact/`). There the storage is `data/users/` and the\nperson\'s own id, which `db_whoami` gives; `me` reads nothing. Use the steps for the tools you have.\n\n## 1. Find the page\n\nThe message that brought you here names the page when the person pressed Send to Claude on it: in a chat, the page\nis attached beside it. Otherwise use\n`Artifact action: "list"` and take the person\'s own artifact titled "Second Brain" whose page has the line\n`<meta name="second-brain:page"`. Read it with `Artifact action: "read"` and check that line holds its own url.\n\nIf the person has none, make it:\n\n1. Write this file as `page/index.html` in the session\'s folder, exactly:\n\n```html\n<title>Second Brain</title>\n<meta name="claude:viewport-fit-sides" content="cover">\n<style>\n:root{--cb-bg:#f6f7f9;--cb-fg:#0f1a2b}\n@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--cb-bg:#0b1220;--cb-fg:#e8edf5;color-scheme:dark}}\n:root[data-theme="dark"]{--cb-bg:#0b1220;--cb-fg:#e8edf5;color-scheme:dark}\nbody{background:var(--cb-bg);color:var(--cb-fg)}\n#cloud-boot{min-height:100vh;display:grid;place-items:center;font:16px/1.5 system-ui,sans-serif;padding-block:24px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}\n</style>\n<div id="cloud-boot" role="status">Opening your dashboard…</div>\n<script type="module" src="app.js"></script>\n```\n\n2. Publish it with the Artifact tool: `file_path` that file, `title` "Second Brain", `icon` "brain", `description`\n   "Your Second Brain dashboard.", `capabilities` `{"db": {}, "user": {"scopes": ["profile"]}, "room": {}, "desktop": {}, "downloads": true}`,\n   and `files`:\n   `{"app.js": {"artifact": "https://claude.ai/artifact/U2hurmSXGoDhMy1gD2rkr5", "path": "app.js"}, "folder.json": {"artifact": "https://claude.ai/artifact/U2hurmSXGoDhMy1gD2rkr5", "path": "folder.json"}, "fonts.json": {"artifact": "https://claude.ai/artifact/U2hurmSXGoDhMy1gD2rkr5", "path": "fonts.json"}, "cloud.mjs": {"artifact": "https://claude.ai/artifact/U2hurmSXGoDhMy1gD2rkr5", "path": "cloud.mjs"}, "guide.md": {"artifact": "https://claude.ai/artifact/U2hurmSXGoDhMy1gD2rkr5", "path": "guide.md"}}`\n3. Add `<meta name="second-brain:page" content="URL">` as the file\'s second line, with the url the publish gave, and\n   publish the same file again. Give the person the url in one line: "Your dashboard: URL". The first time they open\n   it, Claude asks them to let it use its storage; that is their own click.\n\nIn Claude Code, if the page exists but the version below is newer than the `v` in its `page` row (step 2), publish it again the same\nway, `url` its own, so it gets this version. Their storage and work stay as they are.\n\nVersion: 2026-12-02.1\n\n## 2. In a Claude chat: work through the page\n\nA chat doesn\'t copy the person\'s folder: the page, open in their browser, runs the folder\'s program, and you send it\ncommands. Don\'t run the page\'s files in this chat.\n\n1. `db_whoami` with the page\'s slug gives the person\'s id, ID.\n2. A note to the page is one call:\n   `db_write  slug: SLUG, ops: [{"op": "set", "path": "data/users/ID/K", "data": {"k": "K", "from": "ai", "at": "NOW", "for": 600000, "changes": [], "run": ["take"]}}]`\n   where K is `in-` and the time now in base 36 (`node -e "console.log(\'in-\'+Date.now().toString(36).padStart(9,\'0\'))"`,\n   new for every note) and NOW the time as ISO text. `run` holds the commands, in order. `changes` holds files you\n   wrote, each `{"p": "/brain/<path in the folder>", "e": "t", "d": "<the whole text>"}`; the page saves them before it\n   runs the commands. Keep a note under 20,000 characters: a longer file goes in parts across notes, each part\n   `{"p": ..., "e": "t", "id": "<one word for this file>", "i": <0, 1, ...>, "n": <how many parts>, "d": "<that part>"}`,\n   with the command that needs the file in the note of its last part.\n3. The page answers in the row `data/users/ID/out-K`, a few seconds later: `db_get` it. Its `said` has one answer for\n   each command. If it is not there yet, wait 5 seconds (`sleep 5`) and read it again. After a minute without it, tell\n   the person in one line: "Please open your dashboard page, so it can take my work." and keep reading it.\n\nThe commands:\n\n- `take` gives the next job that waits: `JOB` with its id, kind, title and text, or `NOTHING WAITING`.\n- `read <path>` gives a file of the folder, and `list <folder>` the files in one. The job names what to read, such as\n  `.claude/skills/<name>/SKILL.md` or `.second-brain/state/context.md`.\n- The job\'s own commands are written `sb say ...`, `sb ask ...` and `sb done ...`: put each one in `run` exactly as the\n  job writes it. `say` shows your step on the page. `ask` puts a question on the page; send `answer <job id>` until it\n  gives the answer. `done` checks the result: `NOT YET` lists what to fix, `SAVED` means the page has it.\n\nDo each job exactly as its text says. When it says SAVED, tell the person in one short line, then send `take` again.\nWhen it says `NOTHING WAITING`, send one last note with `"for": 0` and no commands, so the page shows you have gone,\ntell the person "Press Send to Claude on your dashboard when you want me again.", and stop.\n\n## 3. In Claude Code: open the folder\n\n1. Read every row of the page\'s storage:\n   `ArtifactData action: "list", url: PAGE, collection: "data/users/me", query: {"limit": 1000}, out_dir: "rows"`\n   and again with `query.cursor` while the result gives a `next_cursor`.\n2. Get the tool the page carries: `Artifact action: "read", url: PAGE, path: "cloud.mjs", out_dir: "tool"`, and the\n   folder a new person starts with: the same with `path: "folder.json"`.\n3. Run `node tool/cloud.mjs open --page PAGE --kit tool/folder.json --rows rows --at second-brain`. From then on run\n   the tool from where open says it put it.\n\n## 4. In Claude Code: do the work that waits\n\nRun `next`, and keep running it until it prints `STOP LISTENING`, about 8 minutes after the last job: the page shows\nthe person you are there for as long as you keep doing so, and the next thing they press reaches you. It prints one of:\n\n- `JOB` with the job\'s kind, title and full text. Do the job in the folder exactly as its text says, as on a computer:\n  it names the folder\'s own skills (`.claude/skills/<name>/SKILL.md`) and the command that saves the result. While you\n  work, the job\'s own `say` command shows your progress on the page: run `push` after it so the page shows it. When\n  the job\'s command says SAVED, run `push`, make the calls it prints, then `next` again.\n- `ASKED` from a job\'s own `ask` command: the person answers on the page. Run `answer <job id>` as it says.\n- `NOTHING WAITING`: make the calls it prints, quietly, then `next` again.\n- `STOP LISTENING`: make the last call it prints, tell the person the one line it gives, and stop.\n\n## 5. The person\'s Brain somewhere else\n\nWhen a job asks to bring the Brain in from, or send it to, the company\'s Second Brain or GitHub, use `brain-out --to\n<folder>` and `brain-in --from <folder>` with a folder you fetched or will send with your own tools, then `push`.\n\nWhen the person asks on the page for a private copy on GitHub (Your system), and this session has GitHub:\n\n1. Make a private repository in their account, named `second-brain` (or `second-brain-2` and so on if that is taken),\n   and add it to this session.\n2. Clone it, run `brain-out --to <the clone>`, commit and push.\n3. Run `copy-done --login <their GitHub login> --repo <owner/name>`, then `push`.\n\nWhen this session has no GitHub, say in one line that the copy needs GitHub connected to Claude, and leave it.', "COMPANY_START": [{ "path": "AGENTS.md", "text": "# Instructions for the AI in {{NAME}}\n\nThis is the shared brain of {{ORGANISATION}}. {{CURATOR_NAME}} approves every change.\n\n- The copy in a person's folder (`shared-brain/`) is read only. Never edit, add or delete files there; the next update replaces it.\n- To change something, suggest it with the person's shared-brain skill. It goes to {{CURATOR_NAME}} for approval.\n- For questions about the team, start with `README.md` and `skill-map.md`, then `knowledge/` and `decisions/`. Say which file an answer comes from.\n- Never put personal notes, private conversations, client emails, passwords, keys or tokens here, and nothing from a person's own brain unless they asked and saw exactly what is sent.\n- Plain language a new colleague understands on the first read. One topic per file in `knowledge/`, one decision per file in `decisions/`, named `YYYY-MM-DD-short-title.md`.\n- Each skill is `skills/<id>/SKILL.md` with frontmatter `name` and `description` only, and a row in `skill-map.md`. A new skill starts as `draft`; only {{CURATOR_NAME}} makes it `live`.\n" }, { "path": "CLAUDE.md", "text": "# Instructions for the AI in {{NAME}}\n\nThis is the shared brain of {{ORGANISATION}}. {{CURATOR_NAME}} approves every change.\n\n- The copy in a person's folder (`shared-brain/`) is read only. Never edit, add or delete files there; the next update replaces it.\n- To change something, suggest it with the person's shared-brain skill. It goes to {{CURATOR_NAME}} for approval.\n- For questions about the team, start with `README.md` and `skill-map.md`, then `knowledge/` and `decisions/`. Say which file an answer comes from.\n- Never put personal notes, private conversations, client emails, passwords, keys or tokens here, and nothing from a person's own brain unless they asked and saw exactly what is sent.\n- Plain language a new colleague understands on the first read. One topic per file in `knowledge/`, one decision per file in `decisions/`, named `YYYY-MM-DD-short-title.md`.\n- Each skill is `skills/<id>/SKILL.md` with frontmatter `name` and `description` only, and a row in `skill-map.md`. A new skill starts as `draft`; only {{CURATOR_NAME}} makes it `live`.\n" }, { "path": "README.md", "text": "# {{NAME}}\n\nThe shared brain of {{ORGANISATION}}: the knowledge, decisions and skills the team shares. Each person's own brain stays private; only what the team agrees to share comes here.\n\n## What is in here\n\n| Folder or file | What it holds |\n|---|---|\n| `knowledge/` | How the team works: processes, who does what, products and partners in general terms. |\n| `decisions/` | Decisions the team made, each with the reason and a date to look at it again. |\n| `skills/` | Skills: written steps the team's AI follows for work that comes round. |\n| `skill-map.md` | Every skill: what it is for, who owns it and whether it is live for everyone. |\n| `shared-brain.json` | Settings the setup reads. Do not rename or move it. |\n\n## How a change gets in\n\nAnyone on the team suggests a change from their own dashboard or by asking their AI. {{CURATOR_NAME}} looks after this shared brain and approves each suggestion. Once approved, it reaches everyone's AI at their next update.\n" }, { "path": "decisions/README.md", "text": "# Decisions\n\nOne decision per file, named `YYYY-MM-DD-short-title.md`, with: the decision, why, the options considered, who decided and when to look at it again. To change a decision, add a new file that says which one it replaces.\n" }, { "path": "knowledge/README.md", "text": "# Knowledge\n\nWhat everyone on the team should know about how it works: processes, who to ask for what, products and partners in general terms. One topic per file, named with lowercase letters, digits and hyphens. Start with one sentence on what the file is about. Never personal notes, private conversations, client emails or secrets.\n" }, { "path": "shared-brain.json", "text": '{\n  "schema": "shared-brain/1",\n  "name": "{{NAME}}",\n  "organisation": "{{ORGANISATION}}",\n  "client": "{{CLIENT_ID}}",\n  "curator": "{{CURATOR_LOGIN}}",\n  "curatorName": "{{CURATOR_NAME}}"\n}\n' }, { "path": "skill-map.md", "text": "# Skill map\n\nEvery skill in `skills/`, who owns it and its status. `draft`: being written or checked, reaches no one. `live`: reaches everyone's AI at their next update. `deprecated`: removed at the next update. Only {{CURATOR_NAME}} changes a status to `live`.\n\n| Skill | Use when | Owner | How it is checked | Status |\n|---|---|---|---|---|\n" }, { "path": "skills/README.md", "text": "# Skills\n\nA skill is written steps the team's AI follows for work that comes round. Each is `skills/<id>/SKILL.md`, starting with frontmatter that has only `name` and `description`, then the steps in plain language. Every skill has a row in `../skill-map.md`. Skills marked `live` reach everyone's AI at their next update.\n" }] }, "host": "vercel" };
+9. The person's own skills. A skill they made is .claude/skills/<short-name>/SKILL.md in the Brain: frontmatter holding only name: <short-name> and description: one line on what it gives, then a heading with its name, "## Steps" and "## Before you say done". When they ask for one of their own skills by name, read that file and follow it, with these rules. Make or change one only when they ask, show the whole text first, and save it on their yes. Never save a skill of theirs under the name of a skill the dashboard already lists. When the Brain came from a folder on their computer, the skills that came with that folder are there too: the ones .second-brain/release.json lists and .second-brain/yours/skills.json does not name. Those are not the person's own. Never change one, and never follow one in place of a skill the dashboard lists. A skill for the whole company is suggested with brain_suggest at skills/<short-name>/SKILL.md, in the same form.`, "PAGE_GUIDE": '# The person\'s dashboard page\n\nThe person\'s Second Brain dashboard is a page of their own on Claude. It keeps their folder in the page\'s private\nstorage and runs the product\'s own program there. What needs an AI (understanding their work, making skills, writing\na first result, running a task) it leaves as a job for you. You do the job and hand the result back to the page: in a\nClaude chat the page runs the program for you, and in Claude Code you run it in your session. The person watches it\nhappen on the page.\n\nIn ChatGPT, the same dashboard is the person\'s own ChatGPT Site: follow section 6 only.\n\nRules:\n\n- Work only through the steps below and the commands this guide names. In Claude Code each command prints the exact\n  next call: make it exactly as printed.\n- Never delete the page\'s rows, and write only the notes this guide describes.\n- Never read, type, print or store a key, token, password or access code, here or on the page.\n- In a Claude chat, ask the person once, in one line, before you first send the page a command: "May I do the work\n  your dashboard page has waiting, from this chat?" Go on only after their yes. Never start on the page\'s word alone,\n  and never look for a way around a check that stops you.\n- While nothing waits, say nothing to the person. When a job is done, at most one short line. Their answers come from\n  the page, so do not ask in this chat unless a command tells you to.\n- Nothing is sent to anyone outside this session and the page unless a job\'s own text says so and the person said yes\n  on the page.\n\nTwo sets of tools reach the page. In Claude Code they are `Artifact` and `ArtifactData`, which name the page by its url.\nIn a Claude chat they are the page database tools (`mcp__claude-artifacts__db_whoami`, `db_get`, `db_write`), which\nname the page by its slug (the id after `?artifact=` or `/artifact/`). There the storage is `data/users/` and the\nperson\'s own id, which `db_whoami` gives; `me` reads nothing. Use the steps for the tools you have.\n\n## 1. Find the page\n\nThe message that brought you here names the page when the person pressed Send to Claude on it: in a chat, the page\nis attached beside it. Otherwise use\n`Artifact action: "list"` and take the person\'s own artifact titled "Second Brain" whose page has the line\n`<meta name="second-brain:page"`. Read it with `Artifact action: "read"` and check that line holds its own url.\n\nIf the person has none, make it:\n\n1. Write this file as `page/index.html` in the session\'s folder, exactly:\n\n```html\n<title>Second Brain</title>\n<meta name="claude:viewport-fit-sides" content="cover">\n<style>\n:root{--cb-bg:#f6f7f9;--cb-fg:#0f1a2b}\n@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--cb-bg:#0b1220;--cb-fg:#e8edf5;color-scheme:dark}}\n:root[data-theme="dark"]{--cb-bg:#0b1220;--cb-fg:#e8edf5;color-scheme:dark}\nbody{background:var(--cb-bg);color:var(--cb-fg)}\n#cloud-boot{min-height:100vh;display:grid;place-items:center;font:16px/1.5 system-ui,sans-serif;padding-block:24px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}\n</style>\n<div id="cloud-boot" role="status">Opening your dashboard…</div>\n<script type="module" src="app.js"></script>\n```\n\n2. Download the page\'s files from our published release into the same `page/` folder, and check each one:\n   `for f in app.js folder.json fonts.json cloud.mjs guide.md; do curl -fsSL "https://raw.githubusercontent.com/second-brain-factory/company-connector/main/page/2026-12-14.1/$f" -o "page/$f" || exit 1; done && sha256sum page/app.js page/folder.json page/fonts.json`\n   The three sums must be exactly:\n   `8618ef35a5b4f349f5dd671dde903ba23584aa41dec942c4eb4f1afeba6e4354  page/app.js`\n   `566bea5c97d353a856a89b4f1dbc909bccc065deabb07dc1e6d84829aeb2d08f  page/folder.json`\n   `d646b63fbd436d175f2f6d439b35c980a11e8154a88d24e5ccf457376e435df1  page/fonts.json`\n   If a download fails or a sum differs, stop and tell the person in one line: "I could not get your dashboard\'s files\n   from GitHub, so I made nothing." Never publish a file that failed its check.\n3. Publish it with the Artifact tool: `file_path` the page file, `title` "Second Brain", `icon` "brain", `description`\n   "Your Second Brain dashboard.", `capabilities` `{"db": {}, "user": {"scopes": ["profile"]}, "room": {}, "desktop": {}, "downloads": true}`,\n   and the five files beside it in `page/`, each served at its own name: `app.js`, `folder.json`, `fonts.json`,\n   `cloud.mjs` and `guide.md`.\n4. Add `<meta name="second-brain:page" content="URL">` as the file\'s second line, with the url the publish gave, and\n   publish the same file again. Give the person the url in one line: "Your dashboard: URL". The first time they open\n   it, Claude asks them to let it use its storage; that is their own click.\n\nIn Claude Code, if the page exists but the version below is newer than the `v` in its `page` row (step 2), publish it again the same\nway, `url` its own, so it gets this version. Their storage and work stay as they are.\n\nVersion: 2026-12-14.1\n\n## 2. In a Claude chat: work through the page\n\nA chat doesn\'t copy the person\'s folder: the page, open in their browser, runs the folder\'s program, and you send it\ncommands. Don\'t run the page\'s files in this chat.\n\n1. `db_whoami` with the page\'s slug gives the person\'s id, ID.\n2. A note to the page is one call:\n   `db_write  slug: SLUG, ops: [{"op": "set", "path": "data/users/ID/K", "data": {"k": "K", "from": "ai", "at": "NOW", "for": 600000, "changes": [], "run": ["take"]}}]`\n   where K is `in-` and the time now in base 36 (`node -e "console.log(\'in-\'+Date.now().toString(36).padStart(9,\'0\'))"`,\n   new for every note) and NOW the time as ISO text. `run` holds the commands, in order. `changes` holds files you\n   wrote, each `{"p": "/brain/<path in the folder>", "e": "t", "d": "<the whole text>"}`; the page saves them before it\n   runs the commands. Keep a note under 20,000 characters: a longer file goes in parts across notes, each part\n   `{"p": ..., "e": "t", "id": "<one word for this file>", "i": <0, 1, ...>, "n": <how many parts>, "d": "<that part>"}`,\n   with the command that needs the file in the note of its last part.\n3. The page answers in the row `data/users/ID/out-K`, a few seconds later: `db_get` it. Its `said` has one answer for\n   each command. If it is not there yet, wait 5 seconds (`sleep 5`) and read it again. After a minute without it, tell\n   the person in one line: "Please open your dashboard page, so it can take my work." and keep reading it.\n\nThe commands:\n\n- `take` gives the next job that waits: `JOB` with its id, kind, title and text, or `NOTHING WAITING`.\n- `read <path>` gives a file of the folder, and `list <folder>` the files in one. The job names what to read, such as\n  `.claude/skills/<name>/SKILL.md` or `.second-brain/state/context.md`.\n- The job\'s own commands are written `sb say ...`, `sb ask ...` and `sb done ...`: put each one in `run` exactly as the\n  job writes it. `say` shows your step on the page. `ask` puts a question on the page; send `answer <job id>` until it\n  gives the answer. `done` checks the result: `NOT YET` lists what to fix, `SAVED` means the page has it.\n\nDo each job exactly as its text says. When it says SAVED, tell the person in one short line, then send `take` again.\nWhen it says `NOTHING WAITING`, send one last note with `"for": 0` and no commands, so the page shows you have gone,\ntell the person "Press Send to Claude on your dashboard when you want me again.", and stop.\n\n## 3. In Claude Code: open the folder\n\n1. Read every row of the page\'s storage:\n   `ArtifactData action: "list", url: PAGE, collection: "data/users/me", query: {"limit": 1000}, out_dir: "rows"`\n   and again with `query.cursor` while the result gives a `next_cursor`.\n2. Get the tool the page carries: `Artifact action: "read", url: PAGE, path: "cloud.mjs", out_dir: "tool"`, and the\n   folder a new person starts with: the same with `path: "folder.json"`.\n3. Run `node tool/cloud.mjs open --page PAGE --kit tool/folder.json --rows rows --at second-brain`. From then on run\n   the tool from where open says it put it.\n\n## 4. In Claude Code: do the work that waits\n\nRun `next`, and keep running it until it prints `STOP LISTENING`, about 8 minutes after the last job: the page shows\nthe person you are there for as long as you keep doing so, and the next thing they press reaches you. It prints one of:\n\n- `JOB` with the job\'s kind, title and full text. Do the job in the folder exactly as its text says, as on a computer:\n  it names the folder\'s own skills (`.claude/skills/<name>/SKILL.md`) and the command that saves the result. While you\n  work, the job\'s own `say` command shows your progress on the page: run `push` after it so the page shows it. When\n  the job\'s command says SAVED, run `push`, make the calls it prints, then `next` again.\n- `ASKED` from a job\'s own `ask` command: the person answers on the page. Run `answer <job id>` as it says.\n- `NOTHING WAITING`: make the calls it prints, quietly, then `next` again.\n- `STOP LISTENING`: make the last call it prints, tell the person the one line it gives, and stop.\n\n## 5. The person\'s Brain somewhere else\n\nWhen a job asks to bring the Brain in from, or send it to, the company\'s Second Brain or GitHub, use `brain-out --to\n<folder>` and `brain-in --from <folder>` with a folder you fetched or will send with your own tools, then `push`.\n\nWhen the person asks on the page for a private copy on GitHub (Your system), and this session has GitHub:\n\n1. Make a private repository in their account, named `second-brain` (or `second-brain-2` and so on if that is taken),\n   and add it to this session.\n2. Clone it, run `brain-out --to <the clone>`, commit and push.\n3. Run `copy-done --login <their GitHub login> --repo <owner/name>`, then `push`.\n\nWhen this session has no GitHub, say in one line that the copy needs GitHub connected to Claude, and leave it.\n\n## 6. In ChatGPT: their own Site\n\nIn ChatGPT the dashboard is the person\'s own ChatGPT Site: the same program, kept in the Site\'s own private database.\n\n**Find it.** If this chat has the tools of their Second Brain Site (`dashboard_status`, `dashboard_note`,\n`dashboard_answer`), call `dashboard_status`: its `address` is their dashboard. Give it in one line: "Your dashboard:\nADDRESS". To do the work that waits, follow what those tools say.\n\n**Make it, when they have none.** This needs Sites in this ChatGPT (Codex, or a mode that can deploy Sites). Without it,\ntell the person in one line: "Making your dashboard needs ChatGPT Sites: open Codex in ChatGPT and say Open Company\nBrain there." and stop.\n\n1. Download the Site\'s three files from our published release and check each one:\n   `mkdir -p second-brain-site && cd second-brain-site && for f in index.js hosting.json package.json; do curl -fsSL "https://raw.githubusercontent.com/second-brain-factory/company-connector/main/site/2026-12-14.1/$f" -o "$f" || exit 1; done && sha256sum index.js hosting.json package.json`\n   The three sums must be exactly:\n   `5d4d1854f0bf9a39b2aac568a300951d0b60efe0f0089a6b99f82dc9acec66a0  site/index.js`\n   `a9a029ab4edf1f3b9c97efe2a88cb6b18ce33ca0e295b45ada648482c4ccd0b7  site/hosting.json`\n   `cb4e0ea23e933a9a13c145e82779e7a4b6bb1f0b7d6412cca1181b154796bc39  site/package.json`\n   If a download fails or a sum differs, stop and tell the person in one line: "I could not get your dashboard\'s files\n   from GitHub, so I made nothing." Never deploy a file that failed its check.\n2. Put them in place, unchanged: `mkdir -p src .openai && mv index.js src/index.js && mv hosting.json .openai/hosting.json && npm run build`\n3. Deploy this folder with Sites, named "Second Brain", **private to the person only**. Never make it public or shared:\n   it holds their dashboard\'s data. When Sites creates the Site, it adds the Site\'s `project_id` to\n   `.openai/hosting.json`: that is the only change allowed. Change nothing else. The manifest already asks for the\n   `mcp` capability, so publishing gives the Site its private plugin.\n4. Give the person its address in one line: "Your dashboard: ADDRESS. It opens after you sign in with ChatGPT."\n5. Its tools reach ChatGPT as the Site\'s private plugin. Check them with one call to `dashboard_status`. If they are not\n   there, offer the person that plugin to install or connect, once (in ChatGPT it is under Plugins, Personal, Created\n   by you). If it is already installed, the tools come in a new chat. From then on, "Open Company Brain" opens their\n   dashboard.', "COMPANY_START": [{ "path": "AGENTS.md", "text": "# Instructions for the AI in {{NAME}}\n\nThis is the shared brain of {{ORGANISATION}}. {{CURATOR_NAME}} approves every change.\n\n- The copy in a person's folder (`shared-brain/`) is read only. Never edit, add or delete files there; the next update replaces it.\n- To change something, suggest it with the person's shared-brain skill. It goes to {{CURATOR_NAME}} for approval.\n- For questions about the team, start with `README.md` and `skill-map.md`, then `knowledge/` and `decisions/`. Say which file an answer comes from.\n- Never put personal notes, private conversations, client emails, passwords, keys or tokens here, and nothing from a person's own brain unless they asked and saw exactly what is sent.\n- Plain language a new colleague understands on the first read. One topic per file in `knowledge/`, one decision per file in `decisions/`, named `YYYY-MM-DD-short-title.md`.\n- Each skill is `skills/<id>/SKILL.md` with frontmatter `name` and `description` only, and a row in `skill-map.md`. A new skill starts as `draft`; only {{CURATOR_NAME}} makes it `live`.\n" }, { "path": "CLAUDE.md", "text": "# Instructions for the AI in {{NAME}}\n\nThis is the shared brain of {{ORGANISATION}}. {{CURATOR_NAME}} approves every change.\n\n- The copy in a person's folder (`shared-brain/`) is read only. Never edit, add or delete files there; the next update replaces it.\n- To change something, suggest it with the person's shared-brain skill. It goes to {{CURATOR_NAME}} for approval.\n- For questions about the team, start with `README.md` and `skill-map.md`, then `knowledge/` and `decisions/`. Say which file an answer comes from.\n- Never put personal notes, private conversations, client emails, passwords, keys or tokens here, and nothing from a person's own brain unless they asked and saw exactly what is sent.\n- Plain language a new colleague understands on the first read. One topic per file in `knowledge/`, one decision per file in `decisions/`, named `YYYY-MM-DD-short-title.md`.\n- Each skill is `skills/<id>/SKILL.md` with frontmatter `name` and `description` only, and a row in `skill-map.md`. A new skill starts as `draft`; only {{CURATOR_NAME}} makes it `live`.\n" }, { "path": "README.md", "text": "# {{NAME}}\n\nThe shared brain of {{ORGANISATION}}: the knowledge, decisions and skills the team shares. Each person's own brain stays private; only what the team agrees to share comes here.\n\n## What is in here\n\n| Folder or file | What it holds |\n|---|---|\n| `knowledge/` | How the team works: processes, who does what, products and partners in general terms. |\n| `decisions/` | Decisions the team made, each with the reason and a date to look at it again. |\n| `skills/` | Skills: written steps the team's AI follows for work that comes round. |\n| `skill-map.md` | Every skill: what it is for, who owns it and whether it is live for everyone. |\n| `shared-brain.json` | Settings the setup reads. Do not rename or move it. |\n\n## How a change gets in\n\nAnyone on the team suggests a change from their own dashboard or by asking their AI. {{CURATOR_NAME}} looks after this shared brain and approves each suggestion. Once approved, it reaches everyone's AI at their next update.\n" }, { "path": "decisions/README.md", "text": "# Decisions\n\nOne decision per file, named `YYYY-MM-DD-short-title.md`, with: the decision, why, the options considered, who decided and when to look at it again. To change a decision, add a new file that says which one it replaces.\n" }, { "path": "knowledge/README.md", "text": "# Knowledge\n\nWhat everyone on the team should know about how it works: processes, who to ask for what, products and partners in general terms. One topic per file, named with lowercase letters, digits and hyphens. Start with one sentence on what the file is about. Never personal notes, private conversations, client emails or secrets.\n" }, { "path": "shared-brain.json", "text": '{\n  "schema": "shared-brain/1",\n  "name": "{{NAME}}",\n  "organisation": "{{ORGANISATION}}",\n  "client": "{{CLIENT_ID}}",\n  "curator": "{{CURATOR_LOGIN}}",\n  "curatorName": "{{CURATOR_NAME}}"\n}\n' }, { "path": "skill-map.md", "text": "# Skill map\n\nEvery skill in `skills/`, who owns it and its status. `draft`: being written or checked, reaches no one. `live`: reaches everyone's AI at their next update. `deprecated`: removed at the next update. Only {{CURATOR_NAME}} changes a status to `live`.\n\n| Skill | Use when | Owner | How it is checked | Status |\n|---|---|---|---|---|\n" }, { "path": "skills/README.md", "text": "# Skills\n\nA skill is written steps the team's AI follows for work that comes round. Each is `skills/<id>/SKILL.md`, starting with frontmatter that has only `name` and `description`, then the steps in plain language. Every skill has a row in `../skill-map.md`. Skills marked `live` reach everyone's AI at their next update.\n" }] }, "host": "vercel" };
 
 // ../brain/layout.mjs
 var LAYOUT_VERSION = 2;
@@ -8699,14 +8844,14 @@ function frontMatter(text2) {
   if (!m) return { data: {}, body: String(text2) };
   const data = {};
   let key = null;
-  for (const line of m[1].split(/\r?\n/)) {
-    const item = /^\s+-\s+(.*)$/.exec(line);
+  for (const line2 of m[1].split(/\r?\n/)) {
+    const item = /^\s+-\s+(.*)$/.exec(line2);
     if (item && key) {
       if (!Array.isArray(data[key])) data[key] = data[key] ? [data[key]] : [];
       data[key].push(unquote(item[1]));
       continue;
     }
-    const kv = /^([A-Za-z_][\w-]*):\s*(.*)$/.exec(line);
+    const kv = /^([A-Za-z_][\w-]*):\s*(.*)$/.exec(line2);
     if (!kv) continue;
     key = kv[1];
     const v = kv[2].trim();
@@ -8829,14 +8974,14 @@ var DATED = /^\s*[-*]\s+\**(\d{4}-\d{2}-\d{2})\**\s*[:\u2013\u2014-]\s*(.+)$/;
 function latestOf(body) {
   const lines2 = String(body).split(/\r?\n/);
   let inside = false, best = null;
-  for (const line of lines2) {
-    const h = /^(#{1,6})\s+(.*)$/.exec(line);
+  for (const line2 of lines2) {
+    const h = /^(#{1,6})\s+(.*)$/.exec(line2);
     if (h) {
       inside = /^timeline\b/i.test(h[2].trim());
       continue;
     }
     if (!inside) continue;
-    const m = DATED.exec(line);
+    const m = DATED.exec(line2);
     if (m && (!best || m[1] >= best.date)) best = { date: m[1], line: m[2].replace(/[*_`]/g, "").trim().slice(0, 200) };
   }
   return best;
@@ -8845,8 +8990,8 @@ var STATUSES = /* @__PURE__ */ new Set(["working", "canonical", "superseded", "a
 function statusOf(p) {
   const fromData = words(Array.isArray(p.data.status) ? p.data.status[0] : p.data.status)[0];
   if (STATUSES.has(fromData)) return fromData;
-  for (const line of String(p.body).split(/\r?\n/).slice(0, 40)) {
-    const m = /^status\s*:\s*([a-z]+)/i.exec(line.replace(/^\s*[-*]\s+/, "").replace(/[*_`]/g, "").trim());
+  for (const line2 of String(p.body).split(/\r?\n/).slice(0, 40)) {
+    const m = /^status\s*:\s*([a-z]+)/i.exec(line2.replace(/^\s*[-*]\s+/, "").replace(/[*_`]/g, "").trim());
     if (m && STATUSES.has(m[1].toLowerCase())) return m[1].toLowerCase();
   }
   return null;
@@ -8899,6 +9044,7 @@ function wanted(query) {
   if (/ (who|whom|whose|person|people|contact|someone) /.test(q)) out.add("person");
   if (/ (which|what) (company|companies|client|clients|organisation|organization|firm|customer|customers|partner|partners) | (company|client|organisation|organization|firm|employer) /.test(q)) out.add("company");
   if (/ (which|what) (project|projects|pilot|pilots|epic|initiative|work) | (project|pilot|epic|initiative) /.test(q)) out.add("project");
+  if (/ (meeting|meetings|met|meet|call|calls|agree|agreed|agreement|discuss|discussed|talked|said|decided) /.test(q)) out.add("meeting");
   return out;
 }
 function entitiesIn(index, query) {
@@ -8950,7 +9096,11 @@ function search(index, query, { relational = true, limit = 10 } = {}) {
     score.clear();
     for (const [id, f] of fused) score.set(id, f * (K + 1));
   }
-  for (const [id, s] of score) if (HISTORY.has(index.pages[prep.byId.get(id)].status)) score.set(id, s / 2);
+  const meetings = wanted(query).has("meeting");
+  for (const [id, s] of score) {
+    const p = index.pages[prep.byId.get(id)];
+    if (HISTORY.has(p.status) || p.type === "meeting" && !meetings) score.set(id, s / 2);
+  }
   return [...score.entries()].filter(([, s]) => s > 0).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, Math.max(1, Math.min(50, limit))).map(([id, s]) => {
     const p = index.pages[prep.byId.get(id)];
     return { page: p.id, path: p.path, title: p.title, type: p.type, score: Math.round(s * 1e3) / 1e3, snippet: p.snippet, why: why.get(id) || null, ...p.latest ? { latest: p.latest } : {}, ...p.status ? { status: p.status } : {} };
@@ -9410,6 +9560,243 @@ function kept({ store, now = () => Date.now() }) {
   return { client, all, trees, textsOf, restore, markMoved, takeSuggestion, waiting, forget, remove, tidy };
 }
 
+// ../brain/requests.mjs
+var KINDS = ["review", "question", "blocker", "handoff"];
+var ACTS = { review: ["accept", "send_back", "reply"], question: ["reply"], blocker: ["reply", "cleared"], handoff: ["accept", "send_back", "reply"] };
+var SENDER_ACTS = ["reply", "withdraw"];
+var CLOSED = { accept: "accepted", send_back: "sent back", cleared: "cleared", withdraw: "withdrawn" };
+var KIND_WORDS = { review: "a review", question: "a question", blocker: "a blocker", handoff: "a handoff" };
+var ACT_WORDS = { accept: "accepted", send_back: "sent back", reply: "replied to", cleared: "cleared", withdraw: "withdrew" };
+var STATES = ["passed", "failed", "skipped"];
+var LIMITS = { title: 120, text: 4e3, next: 300, case: 120, work: 6e4, files: 20, total: 2e5, checks: 20, open: 50, list: 50, waiting: 5 };
+var clean = (v, n) => typeof v === "string" ? v.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "").trim().slice(0, n) : "";
+var line = (v, n) => clean(v, n).replace(/\s+/g, " ");
+var order = (a, b) => a < b ? -1 : a > b ? 1 : 0;
+var b64u2 = (buf) => {
+  let s = "";
+  for (const x of new Uint8Array(buf)) s += String.fromCharCode(x);
+  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+};
+async function workHash(work) {
+  const files = (work && work.files || []).map((f) => [f.path, f.text]).sort(([a], [b]) => order(a, b));
+  const text2 = JSON.stringify({ text: work && work.text || "", files });
+  return b64u2(await globalThis.crypto.subtle.digest("SHA-256", new TextEncoder().encode(text2)));
+}
+async function prepare(a) {
+  const kind = KINDS.includes(a.kind) ? a.kind : null;
+  if (!kind) return { problem: `Pick a kind: ${KINDS.join(", ")}.` };
+  const title = line(a.title, LIMITS.title);
+  if (!title) return { problem: "Give it a short title." };
+  const text2 = clean(a.text, LIMITS.text);
+  const next = line(a.next, LIMITS.next);
+  if (kind === "blocker" && !next) return { problem: "Say the next action that would clear it." };
+  if (kind === "question" && !text2) return { problem: "Write the question." };
+  const files = Array.isArray(a.files) ? a.files : [];
+  if (files.length > LIMITS.files) return { problem: `At most ${LIMITS.files} files.` };
+  const work = { text: clean(a.work, LIMITS.work), files: [] };
+  let total = work.text.length;
+  for (const f of files) {
+    const p = line(f && f.path, 200);
+    const body = typeof (f && f.text) === "string" ? f.text : null;
+    if (!p || body === null) return { problem: "Each file needs a path and its text." };
+    if (body.length > LIMITS.work) return { problem: `${p} is too long for a request. Send the part that needs it.` };
+    total += body.length;
+    work.files.push({ path: p, text: body });
+  }
+  if (total > LIMITS.total) return { problem: "That is too much work for one request. Send the files that need it." };
+  const hasWork = !!(work.text || work.files.length);
+  if ((kind === "review" || kind === "handoff") && !hasWork) return { problem: `Attach the work to ${kind === "review" ? "review" : "hand over"}: its text or files.` };
+  const checks = [];
+  for (const x of (Array.isArray(a.checks) ? a.checks : []).slice(0, LIMITS.checks)) {
+    const label = line(x && x.label, 160);
+    if (label) checks.push({ label, state: STATES.includes(x.state) ? x.state : "skipped", evidence: line(x && x.evidence, 300) });
+  }
+  const attempt = Number.isInteger(a.attempt) && a.attempt > 0 ? a.attempt : null;
+  return { request: { kind, title, text: text2, next: kind === "blocker" ? next : "", case: line(a.case, LIMITS.case), attempt, work: hasWork ? work : null, hash: hasWork ? await workHash(work) : null, checks } };
+}
+var allPassed = (checks) => Array.isArray(checks) && checks.length > 0 && checks.every((c) => c.state === "passed");
+function actsFor(r, me) {
+  if (!r || r.status !== "open") return [];
+  if (r.to === me) return ACTS[r.kind];
+  if (r.from === me) return SENDER_ACTS;
+  return [];
+}
+function checkAnswer(r, me, a, name = (x) => x) {
+  const act = typeof (a && a.act) === "string" ? a.act : "";
+  const text2 = clean(a && a.text, LIMITS.text);
+  const n = r.number;
+  if (r.from !== me && r.to !== me) return { problem: `Only ${name(r.to)} can answer request ${n}. Nothing was saved.`, refused: true };
+  const isTo = r.to === me;
+  const may = isTo ? ACTS[r.kind] : SENDER_ACTS;
+  if (!may.includes(act)) {
+    if (!isTo && ["accept", "send_back", "cleared"].includes(act)) return { problem: `Only ${name(r.to)} can ${act === "cleared" ? "clear" : act === "accept" ? "accept" : "send back"} request ${n}. Nothing was saved.`, refused: true };
+    return { problem: `On ${KIND_WORDS[r.kind]} you can: ${may.join(", ")}.` };
+  }
+  if (r.status !== "open") return { problem: r.status === "replaced" && r.replaced_by ? `Request ${n} was replaced by request ${r.replaced_by}, with changed work. Answer that one.` : `Request ${n} is already ${r.status}.` };
+  if ((act === "reply" || act === "send_back") && !text2) return { problem: act === "reply" ? "Write the reply." : "Say what needs to change." };
+  if (act === "accept" && r.kind === "review") {
+    if (typeof a.hash !== "string" || !a.hash) return { problem: `Read request ${n} first, and pass the hash it gave.` };
+    if (a.hash !== r.hash) return { problem: `That is not the work in request ${n}: it changed, or a different version was read. Read it again. Nothing was saved.` };
+  }
+  const closes = act === "reply" && isTo && r.kind === "question" ? "answered" : CLOSED[act] || null;
+  return { act, text: text2, closes };
+}
+var receiptOf = (r, reviewer, at) => ({ reviewer: reviewer.id, reviewer_name: reviewer.name, at, hash: r.hash, case: r.case || null, attempt: r.attempt, checked: allPassed(r.checks), checks: r.checks.map((c) => ({ label: c.label, state: c.state })) });
+var brief = (r, name = (x) => x) => ({ number: r.number, kind: r.kind, title: r.title, from: name(r.from), to: name(r.to), status: r.status, sent: r.created, ...r.case ? { case: r.case } : {}, ...r.next ? { next: r.next } : {} });
+var newestFirst = (list) => [...list].sort((x, y) => (y.status === "open") - (x.status === "open") || y.number - x.number);
+function pickColleague(people, to) {
+  const t = line(to, 200).replace(/^@/, "").toLowerCase();
+  if (!t) return { none: true };
+  const short = t.split(/[,(]/)[0].trim();
+  const keys2 = (x) => [x.email, x.id, x.name].filter(Boolean).map((v) => String(v).toLowerCase());
+  const exact = people.filter((x) => keys2(x).includes(t) || short && keys2(x).includes(short));
+  const found = exact.length ? exact : people.filter((x) => String(x.name || "").toLowerCase().split(" ")[0] === short);
+  return found.length === 1 ? { person: found[0] } : found.length > 1 ? { many: found } : { nobody: true };
+}
+var waitingOf = (list, me, name = (x) => x) => {
+  const open2 = list.filter((r) => r.to === me && r.status === "open").sort((x, y) => x.number - y.number);
+  return { count: open2.length, requests: open2.slice(0, LIMITS.waiting).map((r) => brief(r, name)) };
+};
+function waitingLine(w) {
+  if (!w || !w.count) return "";
+  const first = w.requests[0];
+  return w.count === 1 ? `${first.from} sent you ${KIND_WORDS[first.kind]}: ${first.title}.` : `${w.count} requests wait for you. The oldest: ${first.from}, ${KIND_WORDS[first.kind]}, ${first.title}.`;
+}
+
+// requests.mjs
+var PREFIX = "request:";
+var keyOf = (n) => `${PREFIX}${String(n).padStart(6, "0")}`;
+function requests(store, people, { now = () => Date.now(), mailer = async () => null, base = "", log = () => {
+} } = {}) {
+  const at = () => new Date(now()).toISOString();
+  const nobody = (n) => ({ problem: `There is no request ${n} for you.` });
+  const numberOf = (v) => Number.isInteger(v) ? v : typeof v === "string" && /^\d{1,6}$/.test(v) ? Number(v) : null;
+  async function colleague(to) {
+    const all2 = (await people.people()).filter((x) => x.status === "active");
+    const got = pickColleague(all2, to);
+    if (got.none) return { problem: "Name the colleague: their name or email." };
+    if (got.person) return got;
+    if (got.many) return { problem: `More than one person is called ${line(to, 80)}: ${got.many.map((x) => `${x.name} (${x.email})`).join(", ")}. Name them by email.` };
+    return { problem: `Nobody called ${line(to, 80)} has joined the workspace.` };
+  }
+  const all = async () => (await store.list(PREFIX)).map((r) => r.value);
+  const names = async () => {
+    const m = Object.fromEntries((await people.people()).map((x) => [x.id, x.name]));
+    return (id) => m[id] || id;
+  };
+  const linkTo = (n) => base ? `${base}/requests/${n}` : "";
+  async function tell(to, subject, text2) {
+    const m = await mailer();
+    if (!m || !to || !to.email || to.status === "removed") return false;
+    try {
+      await m.send({ to: to.email, subject, text: text2 });
+      return true;
+    } catch {
+      log({ event: "email failed" });
+      return false;
+    }
+  }
+  async function change(n, fix) {
+    for (let tries = 0; tries < 8; tries++) {
+      const was = await store.get(keyOf(n));
+      if (!was) return null;
+      const next = JSON.parse(JSON.stringify(was));
+      if (fix(next) === false) return was;
+      if (await store.swap(keyOf(n), was, next)) return next;
+    }
+    throw new Error("A request kept changing");
+  }
+  async function send(p, a) {
+    const made2 = await prepare(a);
+    if (made2.problem) return made2;
+    const c = await colleague(a.to);
+    if (c.problem) return c;
+    const to = c.person;
+    const r = made2.request;
+    if (to.id === p.id) return { problem: r.kind === "review" ? "A review is done by someone else. Name the colleague who checks it." : "Name a colleague, not yourself." };
+    const mine = (await all()).filter((x) => x.from === p.id && x.status === "open");
+    if (mine.length >= LIMITS.open) return { problem: `You have ${LIMITS.open} requests open. Withdraw some first.` };
+    const record = { ...r, from: p.id, to: to.id, status: "open", created: at(), closed: null, thread: [], receipt: null, replaces: null, replaced_by: null };
+    let number = 0;
+    for (let tries = 0; tries < 20 && !number; tries++) {
+      const keys2 = await store.keys(PREFIX);
+      const n = keys2.length ? Number(keys2.at(-1).slice(PREFIX.length)) + 1 : 1;
+      if (await store.swap(keyOf(n), null, { ...record, number: n })) number = n;
+    }
+    if (!number) return { problem: "That did not go through. Try again in a minute." };
+    const older = r.kind === "review" && r.case ? (await all()).filter((x) => x.from === p.id && x.status === "open" && x.kind === "review" && x.case === r.case && x.number < number) : [];
+    for (const o of older) await change(o.number, (x) => {
+      if (x.status !== "open") return false;
+      x.status = "replaced";
+      x.replaced_by = number;
+      x.closed = at();
+    });
+    const replaces = older.length ? Math.max(...older.map((o) => o.number)) : null;
+    if (replaces) await change(number, (x) => {
+      x.replaces = replaces;
+    });
+    await people.audit(p.id, `sent ${KIND_WORDS[r.kind]}`, String(number));
+    const link = linkTo(number);
+    const emailed = await tell(to, `${p.name} sent you ${KIND_WORDS[r.kind]}: ${r.title}`, `${p.name} sent you ${KIND_WORDS[r.kind]} on your company's Second Brain: "${r.title}".
+
+Open it${link ? ` here: ${link}` : ""}, or ask your chat what is waiting for you. It is request ${number}.`);
+    return { number, to: to.name, kind: r.kind, status: "open", ...r.hash ? { hash: r.hash } : {}, ...replaces ? { replaces } : {}, emailed };
+  }
+  async function list(p, { which = "all", open: open2 = false } = {}) {
+    const name = await names();
+    const mine = (await all()).filter((r) => (which === "for_me" ? r.to === p.id : which === "from_me" ? r.from === p.id : r.to === p.id || r.from === p.id) && (!open2 || r.status === "open"));
+    return { requests: newestFirst(mine).slice(0, LIMITS.list).map((r) => brief(r, name)) };
+  }
+  async function waiting(p) {
+    return waitingOf(await all(), p.id, await names());
+  }
+  async function read(p, number) {
+    const n = numberOf(number);
+    const r = n ? await store.get(keyOf(n)) : null;
+    if (!r || r.from !== p.id && r.to !== p.id) return nobody(number);
+    const name = await names();
+    return { ...brief(r, name), text: r.text, work: r.work, hash: r.hash, checks: r.checks, thread: r.thread.map((t) => ({ ...t, by: name(t.by) })), receipt: r.receipt, ...r.replaces ? { replaces: r.replaces } : {}, ...r.replaced_by ? { replaced_by: r.replaced_by } : {}, can: actsFor(r, p.id) };
+  }
+  async function answer(p, number, a) {
+    const n = numberOf(number);
+    const r = n ? await store.get(keyOf(n)) : null;
+    if (!r) return nobody(number);
+    const name = await names();
+    const ok = checkAnswer(r, p.id, a, name);
+    if (ok.problem) {
+      if (ok.refused) await people.audit(p.id, "refused: answered a request only someone else may", String(n));
+      return r.from === p.id || r.to === p.id || ok.refused ? ok : nobody(number);
+    }
+    const when = at();
+    const receipt = ok.act === "accept" && r.kind === "review" ? receiptOf(r, p, when) : null;
+    let took = false;
+    await change(n, (x) => {
+      if (x.status !== "open" || receipt && x.hash !== receipt.hash) return false;
+      x.thread.push({ by: p.id, at: when, act: ok.act, text: ok.text });
+      if (ok.closes) {
+        x.status = ok.closes;
+        x.closed = when;
+      }
+      if (receipt) x.receipt = receipt;
+      took = true;
+    });
+    const back = await store.get(keyOf(n));
+    const mine = back && back.thread.at(-1);
+    if (!took || !mine || mine.by !== p.id || mine.at !== when || receipt && !(back.receipt && back.receipt.hash === receipt.hash && back.receipt.reviewer === p.id)) return { problem: `Request ${n} changed just now. Read it again. Nothing was saved.` };
+    await people.audit(p.id, `${ACT_WORDS[ok.act]} a request`, String(n));
+    const isTo = r.to === p.id;
+    const other = await people.person(isTo ? r.from : r.to);
+    const link = linkTo(n);
+    const emailed = await tell(other, `${p.name} ${ACT_WORDS[ok.act]} ${ok.act === "withdraw" ? "their" : "your"} ${r.kind}: ${r.title}`, `${p.name} ${ACT_WORDS[ok.act]} request ${n} on your company's Second Brain: "${r.title}".${ok.text ? `
+
+${ok.text}` : ""}
+
+${link ? `Open it here: ${link}` : "Ask your chat what is waiting for you."}`);
+    return { number: n, status: back.status, ...back.receipt && receipt ? { receipt: back.receipt, read_back: true } : {}, emailed };
+  }
+  return { send, list, waiting, read, answer, colleague };
+}
+
 // envelope.mjs
 var enc2 = new TextEncoder();
 var dec2 = new TextDecoder();
@@ -9592,15 +9979,15 @@ var copyCommand = (id, value) => `<pre class="cmd" id="${esc(id)}">${esc(value)}
 var ROLES = ["owner", "admin", "member"];
 var STATUSES2 = ["invited", "active", "removed"];
 var DAY = 864e5;
-var LIMITS = { invite: 14 * DAY, browser: 30 * DAY, refresh: 60 * DAY, access: 10 * 6e4, code: 5 * 6e4, signin: 15 * 6e4, handSignin: DAY };
+var LIMITS2 = { invite: 14 * DAY, browser: 30 * DAY, refresh: 60 * DAY, access: 10 * 6e4, code: 5 * 6e4, signin: 15 * 6e4, handSignin: DAY };
 var WAYS = [...FLAVORS, "both"];
 var wayAllowed = (licence, way) => !!licence && (way === "both" ? FLAVORS.every((f) => licence.flavors.includes(f)) : licence.flavors.includes(way));
-var clean = (v, n) => typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, " ").replace(/\s+/g, " ").trim().slice(0, n) : "";
+var clean2 = (v, n) => typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, " ").replace(/\s+/g, " ").trim().slice(0, n) : "";
 var emailOf = (v) => {
-  const e = clean(v, 200).toLowerCase();
+  const e = clean2(v, 200).toLowerCase();
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) ? e : null;
 };
-var slugOf = (v) => clean(v, 60).toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "person";
+var slugOf = (v) => clean2(v, 60).toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "person";
 function workspace(store, { now = () => Date.now() } = {}) {
   const key = (kind, id) => `${kind}:${id}`;
   const hashed = async (token) => sha256(`token ${token}`);
@@ -9637,7 +10024,7 @@ function workspace(store, { now = () => Date.now() } = {}) {
     if (gone.length) await store.delMany(gone);
   }
   async function add({ name, email, role = "member", flavor, by, licence, repo, status = "invited", shown = true }) {
-    const n = clean(name, 80), e = emailOf(email);
+    const n = clean2(name, 80), e = emailOf(email);
     if (!n) return { problem: "Type their name." };
     if (!e) return { problem: "Type an email address." };
     if (!ROLES.includes(role)) return { problem: "Pick a role." };
@@ -9665,7 +10052,7 @@ function workspace(store, { now = () => Date.now() } = {}) {
     if (!p || p.status === "removed") return null;
     await endFor(id, ["invite:"]);
     const token = randomToken();
-    await store.put(key("invite", await hashed(token)), { person: id, shown, exp: now() + LIMITS.invite });
+    await store.put(key("invite", await hashed(token)), { person: id, shown, exp: now() + LIMITS2.invite });
     return token;
   }
   async function take(token, kind = "invite") {
@@ -9704,7 +10091,7 @@ function workspace(store, { now = () => Date.now() } = {}) {
     const p = await person(id);
     if (!p || p.status !== "active") return null;
     const token = randomToken();
-    await store.put(key("signin", await hashed(token)), { person: id, shown, exp: now() + (shown ? LIMITS.handSignin : LIMITS.signin) });
+    await store.put(key("signin", await hashed(token)), { person: id, shown, exp: now() + (shown ? LIMITS2.handSignin : LIMITS2.signin) });
     if (shown) await amend(id, (x) => {
       x.handLink = { at: new Date(now()).toISOString(), by };
     });
@@ -9759,7 +10146,7 @@ function workspace(store, { now = () => Date.now() } = {}) {
   }
   async function newBrowser(p) {
     const token = randomToken();
-    await store.put(key("browser", await hashed(token)), { person: p.id, epoch: p.epoch, exp: now() + LIMITS.browser });
+    await store.put(key("browser", await hashed(token)), { person: p.id, epoch: p.epoch, exp: now() + LIMITS2.browser });
     return token;
   }
   async function browser(token) {
@@ -9773,7 +10160,7 @@ function workspace(store, { now = () => Date.now() } = {}) {
   const AGAIN = { within: DAY, most: 5, writing: 3e3, wait: 300 };
   const pause = (ms) => new Promise((done) => setTimeout(done, ms));
   async function newRefresh(p, client, family = randomToken(9), { token = randomToken(), from = null } = {}) {
-    await store.put(key("refresh", await hashed(token)), { person: p.id, epoch: p.epoch, client, family, exp: now() + LIMITS.refresh, ...from ? { from } : {} });
+    await store.put(key("refresh", await hashed(token)), { person: p.id, epoch: p.epoch, client, family, exp: now() + LIMITS2.refresh, ...from ? { from } : {} });
     return token;
   }
   const endLine = async (family) => {
@@ -10131,8 +10518,8 @@ function plainSkillText(text2, id) {
 }
 function skillDescription(text2) {
   const m = String(text2 || "").match(/^---\r?\n([\s\S]*?)\r?\n---/);
-  const line = m && m[1].split(/\r?\n/).find((l) => /^description:\s*\S/.test(l));
-  return line ? line.replace(/^description:\s*/, "").trim().replace(/^["']|["']$/g, "") : "";
+  const line2 = m && m[1].split(/\r?\n/).find((l) => /^description:\s*\S/.test(l));
+  return line2 ? line2.replace(/^description:\s*/, "").trim().replace(/^["']|["']$/g, "") : "";
 }
 function preparedContract(o) {
   if (!o || typeof o !== "object" || o.kind !== KIND3) return { problem: "This is not a prepared company Brain." };
@@ -10242,20 +10629,20 @@ function companySkillProblem(files) {
   }
   return null;
 }
-var clean2 = (s) => String(s || "").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[`*]/g, "").trim();
-var idOf2 = (s) => clean2(s).replace(/^skills\//, "").replace(/\/SKILL\.md$/i, "").replace(/\/$/, "");
-var cellsOf = (line) => line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
+var clean3 = (s) => String(s || "").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[`*]/g, "").trim();
+var idOf2 = (s) => clean3(s).replace(/^skills\//, "").replace(/\/SKILL\.md$/i, "").replace(/\/$/, "");
+var cellsOf = (line2) => line2.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
 var MAP_TABLE = "| Skill | Use when | Owner | How it is checked | Status |\n|---|---|---|---|---|";
 function mapTable(mapText) {
   const lines2 = String(mapText || "").replace(/\n+$/, "").split("\n");
   const at = lines2.findIndex((l) => {
-    const n = cellsOf(l).map((c) => clean2(c).toLowerCase());
+    const n = cellsOf(l).map((c) => clean3(c).toLowerCase());
     return l.trim().startsWith("|") && n.includes("skill") && n.includes("status");
   });
   if (at < 0) return null;
   let end = at + 1;
   while (end < lines2.length && lines2[end].trim().startsWith("|")) end += 1;
-  return { lines: lines2, names: cellsOf(lines2[at]).map((c) => clean2(c).toLowerCase()), first: at + 2, end };
+  return { lines: lines2, names: cellsOf(lines2[at]).map((c) => clean3(c).toLowerCase()), first: at + 2, end };
 }
 function skillMapWith(mapText, id, description, by) {
   const t = mapTable(mapText) || mapTable(`${String(mapText || "").trim() || "# Skill map"}
@@ -10311,14 +10698,14 @@ function liveCompanySkills(mapText, paths = null) {
   let cols = null;
   const out = [];
   for (const raw of String(mapText || "").split(/\r?\n/)) {
-    const line = raw.trim();
-    if (!line.startsWith("|")) {
+    const line2 = raw.trim();
+    if (!line2.startsWith("|")) {
       if (cols) break;
       continue;
     }
-    const cells = line.replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
+    const cells = line2.replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
     if (!cols) {
-      const names = cells.map((c) => clean2(c).toLowerCase());
+      const names = cells.map((c) => clean3(c).toLowerCase());
       if (names.includes("skill")) {
         if (!names.includes("status")) return [];
         const use = names.findIndex((n) => n.startsWith("use when"));
@@ -10328,9 +10715,9 @@ function liveCompanySkills(mapText, paths = null) {
     }
     if (cells.every((c) => /^:?-*:?$/.test(c))) continue;
     const id = idOf2(cells[cols.skill]);
-    if (!SKILL_ID.test(id) || clean2(cells[cols.status]).toLowerCase() !== "live" || out.some((s) => s.name === id)) continue;
+    if (!SKILL_ID.test(id) || clean3(cells[cols.status]).toLowerCase() !== "live" || out.some((s) => s.name === id)) continue;
     if (paths && !paths.has(`skills/${id}/SKILL.md`)) continue;
-    out.push({ name: id, use: cols.use >= 0 ? clean2(cells[cols.use]).slice(0, 300) : "" });
+    out.push({ name: id, use: cols.use >= 0 ? clean3(cells[cols.use]).slice(0, 300) : "" });
   }
   return out.slice(0, 50);
 }
@@ -10391,6 +10778,7 @@ function createConnector(config) {
     return fetchImpl(...a);
   }, now });
   const keeper = kept({ store, now });
+  const asks = requests(store, people, { now, mailer: () => mailer(), base, log });
   const deployRepo = repoName(config.deployRepo || "");
   const apply = config.applyUpdate || (deployRepo ? gitDeploy({ client: async () => {
     const app = await appOf();
@@ -10581,7 +10969,7 @@ function createConnector(config) {
     const m = String(req.headers.get("cookie") || "").split(/;\s*/).find((c) => c.startsWith(`${name}=`));
     return m ? decodeURIComponent(m.slice(name.length + 1)) : null;
   };
-  const setCookie = (token2) => `${COOKIE}=${encodeURIComponent(token2)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${Math.floor(LIMITS.browser / 1e3)}${secure ? "; Secure" : ""}`;
+  const setCookie = (token2) => `${COOKIE}=${encodeURIComponent(token2)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${Math.floor(LIMITS2.browser / 1e3)}${secure ? "; Secure" : ""}`;
   const clearCookie = `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure ? "; Secure" : ""}`;
   const form = async (req) => {
     try {
@@ -10642,21 +11030,21 @@ function createConnector(config) {
   const appName2 = (uri) => String(uri).startsWith("https://claude.ai") ? "Claude" : String(uri).startsWith("https://chatgpt.com") ? "ChatGPT" : "the Second Brain app";
   async function issueCode(p, f) {
     const code = randomToken();
-    await store.put(`code:${await sha256(code)}`, { person: p.id, epoch: p.epoch, client: f.client_id, redirect: f.redirect_uri, challenge: f.code_challenge, exp: now() + LIMITS.code });
+    await store.put(`code:${await sha256(code)}`, { person: p.id, epoch: p.epoch, client: f.client_id, redirect: f.redirect_uri, challenge: f.code_challenge, exp: now() + LIMITS2.code });
     const to = new URL(f.redirect_uri);
     to.searchParams.set("code", code);
     if (f.state) to.searchParams.set("state", f.state);
     to.searchParams.set("iss", base);
     return to.toString();
   }
-  const accessFor = async (p, client) => sign(secret, { typ: "access", p: p.id, e: p.epoch, c: client, exp: now() + LIMITS.access });
+  const accessFor = async (p, client) => sign(secret, { typ: "access", p: p.id, e: p.epoch, c: client, exp: now() + LIMITS2.access });
   async function token(req) {
     const f = await form(req);
     const client = f.get("client_id");
     if (f.get("grant_type") === "refresh_token") {
       const r = await people.useRefresh(f.get("refresh_token"), client);
       if (r.problem) return json(400, { error: "invalid_grant" });
-      return json(200, { access_token: await accessFor(r.person, client), token_type: "Bearer", expires_in: LIMITS.access / 1e3, refresh_token: r.refresh });
+      return json(200, { access_token: await accessFor(r.person, client), token_type: "Bearer", expires_in: LIMITS2.access / 1e3, refresh_token: r.refresh });
     }
     if (f.get("grant_type") !== "authorization_code") return json(400, { error: "unsupported_grant_type" });
     const code = f.get("code");
@@ -10669,7 +11057,7 @@ function createConnector(config) {
     if (!p) return json(400, { error: "invalid_grant" });
     await people.audit(p.id, `connected ${appName2(c.redirect)}`, p.id);
     if (client !== COMPUTER_CLIENT) await setSaving(p.id, await appKeyOf(client), { connected: stamp() });
-    return json(200, { access_token: await accessFor(p, client), token_type: "Bearer", expires_in: LIMITS.access / 1e3, refresh_token: await people.newRefresh(p, client) });
+    return json(200, { access_token: await accessFor(p, client), token_type: "Bearer", expires_in: LIMITS2.access / 1e3, refresh_token: await people.newRefresh(p, client) });
   }
   const ownerForm = (next, summary) => `<details class="panel"><summary>${summary}</summary><form method="post" action="/admin/recover">${hidden({ next: next || "" })}<label for="licence">The company licence</label><textarea id="licence" name="licence" required></textarea><label for="owner-email">Your email</label><input id="owner-email" name="email" type="email" required><button>Sign in</button></form></details>`;
   async function signInPage(next, msg) {
@@ -10689,14 +11077,14 @@ function createConnector(config) {
     const p = e ? await people.byEmail(e) : null;
     if (p && p.status === "active") {
       const code = typedCode(2);
-      await store.put(`login:${login}`, { person: p.id, code: await sha256(code), tries: 0, next, exp: now() + LIMITS.signin });
+      await store.put(`login:${login}`, { person: p.id, code: await sha256(code), tries: 0, next, exp: now() + LIMITS2.signin });
       try {
         await mail.send({ to: p.email, subject: `Your sign-in code: ${code}`, text: `Your code to sign in to ${(await settingsOf()).company || "your company"}'s Second Brain is ${code}. It works once, for 15 minutes.` });
       } catch {
         log({ event: "email failed" });
       }
     } else {
-      await store.put(`login:${login}`, { person: null, code: await sha256(randomToken()), tries: 0, next, exp: now() + LIMITS.signin });
+      await store.put(`login:${login}`, { person: null, code: await sha256(randomToken()), tries: 0, next, exp: now() + LIMITS2.signin });
     }
     return html(200, await page("Check your email", `<h1>Check your email</h1><p>If ${esc(e || "that address")} is in your company's workspace, a code is on its way.</p><form method="post" action="/signin/code" class="panel">${hidden({ login })}<label for="code">Code</label><input id="code" name="code" autocomplete="one-time-code" autocapitalize="characters" required><button>Sign in</button></form>`, { narrow: true }));
   }
@@ -10740,7 +11128,9 @@ function createConnector(config) {
     const missed = computer && !zips.length && isAdmin && l && !l.withdrawn ? await up.missed() : null;
     const checkAgain = `<form method="post" action="/admin/app-check"><button class="quiet">Check again</button></form>`;
     const local = zips.length ? `<h2>Set up the Second Brain app</h2><ol class="steps"><li>Open <b>Terminal</b> on a Mac or <b>PowerShell</b> on Windows, paste the command for your computer and press Return. It makes a <b>Second Brain</b> folder in your Documents.${zips.map(([k, f]) => `<h3>${esc(PLATFORMS[k])}</h3>${copyCommand(`app-${k}`, appCommand(k, f))}<p><a class="button quiet" href="${esc(f.url)}">Download</a></p>`).join("")}</li><li>Open <b>Claude</b> (the Code tab) or <b>ChatGPT</b> (Codex) in that folder and type <b>/second-brain</b>.</li><li>When the app asks for your company's address, paste this, then press Continue on the page it opens:${copyField("address", base)}</li></ol>` : isAdmin && l && !l.withdrawn ? `<h2>Set up the Second Brain app</h2><p>${esc(missed ? missed.why : "No app release covers this licence yet.")}</p>${checkAgain}` : `<h2>Set up the Second Brain app</h2><p>The app is not here yet. Ask your owner.</p>`;
-    return html(200, await page("Your Second Brain", `<h1>Hello, ${esc(p.name)}</h1>${l && l.withdrawn ? message({ text: "Your company's licence was withdrawn. Ask your owner." }) : ""}${chat2 ? secure ? cloud : `<p>${esc(ONLY_HERE.replace(" below", ", on your workspace's page,"))}</p>` : ""}${computer ? local : ""}${p.handLink ? `<p class="muted">Your owner made a sign-in link for you on ${esc(String(p.handLink.at).slice(0, 10))}.</p>` : ""}${isAdmin ? '<p><a class="button quiet" href="/admin">Company settings</a></p>' : ""}<form method="post" action="/signout"><button class="quiet">Sign out of this browser</button></form>`));
+    const waits = await asks.waiting(p);
+    const waitingHere = waits.count ? `<div class="panel"><p><b>${esc(waitingLine(waits))}</b></p><a class="button" href="${waits.count === 1 ? `/requests/${waits.requests[0].number}` : "/requests"}">Open</a></div>` : "";
+    return html(200, await page("Your Second Brain", `<h1>Hello, ${esc(p.name)}</h1>${waitingHere}${l && l.withdrawn ? message({ text: "Your company's licence was withdrawn. Ask your owner." }) : ""}${chat2 ? secure ? cloud : `<p>${esc(ONLY_HERE.replace(" below", ", on your workspace's page,"))}</p>` : ""}${computer ? local : ""}${p.handLink ? `<p class="muted">Your owner made a sign-in link for you on ${esc(String(p.handLink.at).slice(0, 10))}.</p>` : ""}${isAdmin ? '<p><a class="button quiet" href="/admin">Company settings</a></p>' : ""}<form method="post" action="/signout"><button class="quiet">Sign out of this browser</button></form>`));
   }
   async function brainFilePage(p, at) {
     const r = saidTo(p, await brainCall(p, "brain_read", { path: String(at || ""), which: "mine" }));
@@ -11371,7 +11761,7 @@ ${base}/admin` });
   }
   const BACKUP = "second-brain-connector-backup";
   const ONE = ["settings", "licence", "github", "email", "updates"];
-  const MANY = ["person:", "client:", WAITING];
+  const MANY = ["person:", "client:", WAITING, PREFIX];
   const PART = { bytes: 5e5, files: 1e3, lasts: HOUR2, again: 8, most: 500 };
   const NOT_A_DOWNLOAD = "That is not a workspace download.";
   const OTHER_OWNER = "That download is from another owner's workspace.";
@@ -11718,7 +12108,8 @@ ${base}/admin` });
     hmac: () => {
       throw new Error("sign ahead with signedFor");
     },
-    readWith: "with this connector's brain_list and brain_read"
+    readWith: "with this connector's brain_list and brain_read",
+    searchFor: () => true
   });
   const brainTools = (mode) => [
     { name: "brain_list", title: "List the Brain", description: "Lists the files of the person's Brain (which: mine) or of the company Brain (which: company): path and size, never content. folder narrows it, such as knowledge/.", inputSchema: { type: "object", properties: { which: { type: "string", enum: ["mine", "company"] }, folder: { type: "string", maxLength: 120 } } }, annotations: { readOnlyHint: true } },
@@ -11738,6 +12129,21 @@ ${base}/admin` });
     { name: "save_link", title: "Make a save link", description: "For when this app does not let you call check_saving, brain_save or brain_suggest. It changes nothing in a Brain: the text waits, sealed, on this connector for 30 minutes, and the link opens a page where the person, signed in, reads it and presses Save. files: each file's path and its whole new text, as brain_save takes them, with the sha brain_read gave for a file that is already in the Brain. suggest: true sends them to the company Brain as a suggestion, with its title and why. With no files, it only records that this app saves through the link. Give the person the link exactly as returned, and read each file back with brain_read once they say they pressed Save.", inputSchema: { type: "object", properties: { files: { type: "array", maxItems: SAVE_LINK.files, items: { type: "object", properties: { path: { type: "string", maxLength: 200 }, text: { type: "string" }, sha: { type: "string", maxLength: 64, description: "The sha brain_read gave for this file, when the file is already in the Brain." } }, required: ["path", "text"] } }, message: { type: "string", maxLength: 200 }, suggest: { type: "boolean" }, title: { type: "string", maxLength: 120 }, why: { type: "string", maxLength: 1e3 } } }, annotations: { readOnlyHint: true } }
   ];
   const modeOf = (p, app) => ((p.saving || {})[app] || {}).mode || null;
+  const FILE_ITEMS = { type: "object", properties: { path: { type: "string", maxLength: 200 }, text: { type: "string" } }, required: ["path", "text"] };
+  const CHECK_ITEMS = { type: "object", properties: { label: { type: "string", maxLength: 160 }, state: { type: "string", enum: ["passed", "failed", "skipped"] }, evidence: { type: "string", maxLength: 300 } }, required: ["label", "state"] };
+  const REQUEST_TOOLS = [
+    { name: "request_send", title: "Ask a colleague", description: "Sends a named colleague in the company a request, when the person asks: a review of their work (kind review: the colleague accepts it or sends it back), a question, a blocker the colleague can clear (with the next action), or a handoff of work they take over. to: the colleague's name or email. Attach the work itself as work (text) or files, and for a review the checks already run on it, each passed, failed or skipped. case and attempt name what the work is for and which try it is: a new review of the same case replaces the one still open. Only the two of them see it; the colleague is told by email when the company has email on.", inputSchema: { type: "object", properties: { to: { type: "string", maxLength: 200 }, kind: { type: "string", enum: ["review", "question", "blocker", "handoff"] }, title: { type: "string", maxLength: 120 }, text: { type: "string", maxLength: 4e3 }, work: { type: "string" }, files: { type: "array", maxItems: 20, items: FILE_ITEMS }, checks: { type: "array", maxItems: 20, items: CHECK_ITEMS }, next: { type: "string", maxLength: 300 }, case: { type: "string", maxLength: 120 }, attempt: { type: "integer", minimum: 1 } }, required: ["to", "kind", "title"] }, annotations: { readOnlyHint: false, destructiveHint: false } },
+    { name: "requests_list", title: "Requests", description: "The person's requests: sent to them (which: for_me), sent by them (from_me) or both (all, the default), open ones first. open: true leaves out the answered ones.", inputSchema: { type: "object", properties: { which: { type: "string", enum: ["for_me", "from_me", "all"] }, open: { type: "boolean" } } }, annotations: { readOnlyHint: true } },
+    { name: "request_read", title: "Read a request", description: "One request in full: its text, the work attached and the work's hash, the checks, every answer, and what the person can do with it now (can).", inputSchema: { type: "object", properties: { number: { type: "integer", minimum: 1 } }, required: ["number"] }, annotations: { readOnlyHint: true } },
+    { name: "request_answer", title: "Answer a request", description: "Answers a request, only as the person says. For the colleague it was sent to: accept (a review or handoff), send_back with what must change, reply, or cleared (a blocker). For whoever sent it: reply or withdraw. To accept a review, show the person the work and its checks first, then pass the hash request_read gave: work that changed since is not accepted. Tell the person what the answer says, and the receipt of an accepted review.", inputSchema: { type: "object", properties: { number: { type: "integer", minimum: 1 }, act: { type: "string", enum: ["accept", "send_back", "reply", "cleared", "withdraw"] }, text: { type: "string", maxLength: 4e3 }, hash: { type: "string", maxLength: 64 } }, required: ["number", "act"] }, annotations: { readOnlyHint: false, destructiveHint: false } }
+  ];
+  const REQUEST_CALLS = REQUEST_TOOLS.map((t) => t.name);
+  async function requestCall(p, name, a) {
+    if (name === "request_send") return asks.send(p, a);
+    if (name === "requests_list") return asks.list(p, { which: a.which, open: a.open === true });
+    if (name === "request_read") return asks.read(p, a.number);
+    return asks.answer(p, a.number, a);
+  }
   const COMPANY_SKILL_TOOL = { name: "company_skill", title: "Read a company skill", description: "Reads one of the company's own skills, listed under company_skills in setup_status, with the Brain rules. Follow the rules and the skill.", inputSchema: { type: "object", properties: { name: { type: "string", maxLength: 64 } }, required: ["name"] }, annotations: { readOnlyHint: true } };
   async function companySkills(p) {
     const b = await brainsOf();
@@ -12000,9 +12406,9 @@ ${f.text}` };
     const cloud = p.flavor !== "local-first";
     const who = { u: p.id, planName: lic.plan === "full" ? "Full" : "Base", features: lic.plan === "full" ? [...FULL, ...lic.features] : lic.features, filesAt: `${base}/brain` };
     const c = chatFor();
-    if (m.method === "initialize") return ok({ protocolVersion: typeof m.params.protocolVersion === "string" ? m.params.protocolVersion : "2025-06-18", capabilities: { tools: {}, prompts: {}, resources: {} }, serverInfo: { name: "second-brain", version }, instructions: `This is ${lic.company.name}'s Second Brain. Call setup_status first: it says what the person has and how saving works in this app, and you do what its saving.next says. A person who asks you to check their Second Brain is asking for check_saving too. Read their Brain only with brain_list and brain_read, search it with brain_search and brain_links (for who, which client and which project questions, and for who works with whom), save it with brain_save, or with save_link when setup_status says so, and delete from it only with brain_delete. Read a skill with get_skill before following it, with the Brain rules it returns, one of the company's own skills (company_skills in setup_status) with company_skill, and one of the person's own (own_skills in setup_status) with brain_read at .claude/skills/<name>/SKILL.md. When setup_status has company_setup, never put what its never_in_ai lists into an answer or a tool, and start the person's setup from prepared_for_you, or from prepared_for_everyone when that is empty, instead of asking again. ${cloud ? "When the person asks for their dashboard, call open_dashboard. When they ask for their full dashboard page, or a message comes from that page, call dashboard_page and follow it. When the dashboard asks to read the Brain, read it with brain_list and brain_read, and pass it to show_brain with its request id." : ""}` });
+    if (m.method === "initialize") return ok({ protocolVersion: typeof m.params.protocolVersion === "string" ? m.params.protocolVersion : "2025-06-18", capabilities: { tools: {}, prompts: {}, resources: {} }, serverInfo: { name: "second-brain", version }, instructions: `This is ${lic.company.name}'s Second Brain. Call setup_status first: it says what the person has and how saving works in this app, and you do what its saving.next says. A person who asks you to check their Second Brain is asking for check_saving too. Read their Brain only with brain_list and brain_read, search it with brain_search and brain_links (for who, which client and which project questions, and for who works with whom), save it with brain_save, or with save_link when setup_status says so, and delete from it only with brain_delete. When setup_status has waiting_for_you, tell the person first what waits for them and from whom. When they want a colleague to review their work, answer a question, clear a blocker or take something over, send it with request_send, and answer what was sent to them with request_read and request_answer. Read a skill with get_skill before following it, with the Brain rules it returns, one of the company's own skills (company_skills in setup_status) with company_skill, and one of the person's own (own_skills in setup_status) with brain_read at .claude/skills/<name>/SKILL.md. When setup_status has company_setup, never put what its never_in_ai lists into an answer or a tool, and start the person's setup from prepared_for_you, or from prepared_for_everyone when that is empty, instead of asking again. ${cloud ? `When the person says "Open Company Brain" (or Open with their Brain's own name) or asks for their dashboard, call open_dashboard. Their one dashboard is their own full page: in Claude, look first with your artifact tools for their page titled "Second Brain" and pass its address as page; in ChatGPT, pass the address their Second Brain Site's dashboard_status gives, when this chat has its tools. When they ask for their full dashboard page, or a message comes from that page, call dashboard_page and follow it. When the dashboard asks to read the Brain, read it with brain_list and brain_read, and pass it to show_brain with its request id.` : ""}` });
     if (m.method === "ping") return ok({});
-    if (m.method === "tools/list") return ok({ tools: [{ name: "setup_status", description: "Who is signed in, their company, which skills they can use, and the company's own setup when it has one: what never goes into an AI and what was prepared for this person.", inputSchema: { type: "object", properties: {} }, annotations: { readOnlyHint: true } }, ...brainTools((await where()).mode), ...GRAPH_TOOLS, ...SAVING_TOOLS, COMPANY_SKILL_TOOL, ...c.chatTools(plan, true).filter((t) => cloud || !["open_dashboard", "show_counts", "show_task", "show_brain", "dashboard_page"].includes(t.name))] });
+    if (m.method === "tools/list") return ok({ tools: [{ name: "setup_status", description: "Who is signed in, their company, which skills they can use, and the company's own setup when it has one: what never goes into an AI and what was prepared for this person.", inputSchema: { type: "object", properties: {} }, annotations: { readOnlyHint: true } }, ...brainTools((await where()).mode), ...GRAPH_TOOLS.map((t) => cloud ? { ...t, _meta: { "openai/widgetAccessible": true } } : t), ...SAVING_TOOLS, ...REQUEST_TOOLS, COMPANY_SKILL_TOOL, ...c.chatTools(plan, true).filter((t) => cloud || !["open_dashboard", "show_counts", "show_task", "show_brain", "dashboard_page"].includes(t.name))] });
     if (m.method === "tools/call") {
       const a = m.params.arguments && typeof m.params.arguments === "object" ? m.params.arguments : {};
       const text2 = (t, e) => ok({ isError: !!e, content: [{ type: "text", text: typeof t === "string" ? t : JSON.stringify(t) }] });
@@ -12022,8 +12428,12 @@ ${f.text}` };
             return [];
           }
         };
-        const [cs, own, mine] = await Promise.all([companySetupFor(p), listed(companySkills, COMPANY_REPO), listed(ownSkills, p.repo)]);
-        return text2({ ...notes.size ? { tell_the_person: [...notes] } : {}, company: lic.company.name, name: p.name, role: p.role, works: p.flavor, plan: who.planName, skills: c.allowedSkills(plan), company_skills: own.map((x) => ({ name: x.name, use: x.use })), own_skills: mine, saving: await savingFor(p, app), ...cs ? { company_setup: cs } : {} });
+        const [cs, own, mine, waits] = await Promise.all([companySetupFor(p), listed(companySkills, COMPANY_REPO), listed(ownSkills, p.repo), asks.waiting(p)]);
+        return text2({ ...notes.size ? { tell_the_person: [...notes] } : {}, ...waits.count ? { waiting_for_you: { ...waits, say: waitingLine(waits), next: "Tell the person this first, in one line, and offer to open the oldest with request_read." } } : {}, company: lic.company.name, name: p.name, role: p.role, works: p.flavor, dashboard: c.opensFor(plan, cloud), plan: who.planName, skills: c.allowedSkills(plan), company_skills: own.map((x) => ({ name: x.name, use: x.use })), own_skills: mine, saving: await savingFor(p, app), ...cs ? { company_setup: cs } : {} });
+      }
+      if (REQUEST_CALLS.includes(m.params.name)) {
+        const r = await requestCall(p, m.params.name, a);
+        return text2(r, !!r.problem);
       }
       if (m.params.name === "company_skill") {
         const r = saidTo(p, await companySkill(p, a.name));
@@ -12059,6 +12469,13 @@ ${f.text}` };
       const r2 = await brandCompany(p, (await body(req) || {}).company);
       return json(r2.problem ? 400 : 200, r2.problem ? r2 : { ok: true });
     }
+    if (path === "/api/requests" || /^\/api\/requests\/\d{1,6}$/.test(path)) {
+      const n = path === "/api/requests" ? null : Number(path.slice("/api/requests/".length));
+      const q0 = new URL(req.url).searchParams;
+      const a2 = req.method === "POST" ? await body(req) || {} : {};
+      const r2 = req.method === "GET" ? n ? await asks.read(p, n) : q0.get("which") === "waiting" ? await asks.waiting(p) : await asks.list(p, { which: q0.get("which") || "all", open: q0.get("open") === "1" }) : n ? await asks.answer(p, n, a2) : await asks.send(p, a2);
+      return json(r2.problem ? 400 : 200, r2);
+    }
     const q = new URL(req.url).searchParams;
     const call = { "/api/brain/files": "brain_list", "/api/brain/file": "brain_read", "/api/brain/save": "brain_save", "/api/brain/suggest": "brain_suggest" }[path];
     if (!call) return json(404, { error: "not_found" });
@@ -12066,6 +12483,43 @@ ${f.text}` };
     const r = saidTo(p, await brainCall(p, call, a));
     return json(r.problem ? r.conflict ? 409 : r.missing ? 404 : r.status >= 500 || r.status === 429 || r.status === 403 ? 503 : 400 : 200, r);
   }
+  const STATUS_WORDS = { open: "waiting", accepted: "accepted", "sent back": "sent back", answered: "answered", cleared: "cleared", withdrawn: "withdrawn", replaced: "replaced" };
+  const ACT_BUTTONS = { accept: "Accept", send_back: "Send back", reply: "Reply", cleared: "Mark cleared", withdraw: "Withdraw" };
+  const CHECK_DOT = { passed: "", failed: " no", skipped: " off" };
+  async function requestPage(req, p, n) {
+    const where2 = n ? `/requests/${n}` : "/requests";
+    if (!p) return req.method === "GET" ? redirect(`/signin?next=${encodeURIComponent(where2)}`) : html(403, await page("Not allowed", "<h1>Not allowed</h1>"));
+    const l = await licenceOf();
+    if (!l || l.withdrawn) return html(403, await page("Not active", "<h1>Your company's Second Brain is not active</h1><p>Ask your owner.</p>", { narrow: true }));
+    const day = (t) => esc(String(t || "").slice(0, 10));
+    if (!n) {
+      const [{ requests: toMe }, { requests: byMe }] = await Promise.all([asks.list(p, { which: "for_me" }), asks.list(p, { which: "from_me" })]);
+      const rows = (list, who) => `<table><thead><tr><th>Request</th><th>${who === "from" ? "From" : who === "to" ? "To" : "Between"}</th><th>Sent</th></tr></thead><tbody>${list.map((r2) => `<tr><td><a href="/requests/${r2.number}">${esc(r2.title)}</a> <span class="tag">${esc(r2.kind)}</span></td><td>${esc(who === "both" ? `${r2.from} and ${r2.to}` : r2[who])}</td><td>${day(r2.sent)}</td></tr>`).join("")}</tbody></table>`;
+      const forMe = toMe.filter((r2) => r2.status === "open"), sent = byMe.filter((r2) => r2.status === "open"), done = [...toMe, ...byMe].filter((r2) => r2.status !== "open").sort((x, y) => y.number - x.number);
+      const body2 = `<h1>Requests</h1>${forMe.length ? `<h2>Waiting for you</h2>${rows(forMe, "from")}` : "<p>Nothing waits for you.</p>"}${sent.length ? `<h2>Waiting for others</h2>${rows(sent, "to")}` : ""}${done.length ? `<h2>Answered</h2>${rows(done, "both")}` : ""}<p class="muted">To ask a colleague, ask your chat.</p>`;
+      return html(200, await page("Requests", body2));
+    }
+    const show = async (msg) => {
+      const r2 = await asks.read(p, n);
+      if (r2.problem) return html(404, await page("Request", `<h1>Request ${n}</h1><p>${esc(r2.problem)}</p><p><a href="/requests">All requests</a></p>`, { narrow: true }));
+      const work = r2.work ? `${r2.work.text ? `<h2>The work</h2><pre>${esc(r2.work.text)}</pre>` : ""}${r2.work.files.map((f2) => `<h3><code>${esc(f2.path)}</code></h3><pre>${esc(f2.text)}</pre>`).join("")}` : "";
+      const checks = r2.checks.length ? `<h2>Checks</h2><div class="state">${r2.checks.map((c) => `<b><span class="dot${CHECK_DOT[c.state]}"></span>${esc(c.state)}</b><span>${esc(c.label)}${c.evidence ? `<br><span class="muted">${esc(c.evidence)}</span>` : ""}</span>`).join("")}</div>` : "";
+      const thread = r2.thread.length ? `<h2>Answers</h2>${r2.thread.map((t) => `<div class="panel"><p><b>${esc(t.by)}</b> ${esc(ACT_WORDS_PAGE[t.act] || t.act)} · ${day(t.at)}</p>${t.text ? `<p>${esc(t.text)}</p>` : ""}</div>`).join("")}` : "";
+      const receipt = r2.receipt ? `<div class="msg ok">Accepted by ${esc(r2.receipt.reviewer_name)} on ${day(r2.receipt.at)}, for this exact work${r2.receipt.checked ? ", with every check passed" : ", but not every check had passed"}.</div>` : "";
+      const replaced = r2.replaced_by ? `<div class="msg err">Replaced by <a href="/requests/${r2.replaced_by}">request ${r2.replaced_by}</a>, with changed work.</div>` : "";
+      const form2 = r2.can.length ? `<form method="post" action="/requests/${n}" class="panel"><label for="text">${r2.can.includes("accept") ? "A note (needed to send it back)" : "Your answer"}</label><textarea id="text" name="text"></textarea><input type="hidden" name="hash" value="${esc(r2.hash || "")}"><div class="row">${r2.can.map((act, i) => `<button${i ? ' class="quiet"' : ""} name="do" value="${act}">${ACT_BUTTONS[act]}</button>`).join("")}</div></form>` : "";
+      const head = `<h1>${esc(r2.title)}</h1><p><span class="tag">${esc(r2.kind)}</span> <span class="tag">${esc(STATUS_WORDS[r2.status] || r2.status)}</span> From <b>${esc(r2.from)}</b> to <b>${esc(r2.to)}</b> · ${day(r2.sent)}${r2.case ? ` · ${esc(r2.case)}${r2.attempt ? `, try ${r2.attempt}` : ""}` : ""}</p>`;
+      return html(msg && !msg.ok ? 400 : 200, await page(r2.title, `${head}${message(msg)}${receipt}${replaced}${r2.text ? `<p>${esc(r2.text)}</p>` : ""}${r2.next ? `<p><b>Next action:</b> ${esc(r2.next)}</p>` : ""}${work}${checks}${thread}${form2}<p><a href="/requests">All requests</a></p>`));
+    };
+    if (req.method === "GET") return show();
+    if (req.method !== "POST") return new Response(null, { status: 405 });
+    if (!sameSite(req)) return html(403, await page("Not allowed", "<h1>Not allowed</h1>"));
+    const f = await form(req);
+    const r = await asks.answer(p, n, { act: f.get("do"), text: f.get("text") || "", hash: f.get("hash") || "" });
+    if (r.problem && (await asks.read(p, n)).problem) return html(r.refused ? 403 : 404, await page("Request", `<h1>Request ${n}</h1>${message({ text: r.problem })}<p><a href="/requests">All requests</a></p>`, { narrow: true }));
+    return show(r.problem ? { text: r.problem } : { ok: true, text: r.receipt ? "Accepted, and read back." : "Saved." });
+  }
+  const ACT_WORDS_PAGE = { accept: "accepted", send_back: "sent it back", reply: "replied", cleared: "cleared it", withdraw: "withdrew it" };
   const unix = (t) => String(t).replace(/\r\n?/g, "\n");
   async function savePage(req, id) {
     const narrow = { narrow: true };
@@ -12183,6 +12637,8 @@ ${esc(f2.text)}</textarea>`);
       if (!l || l.withdrawn) return html(403, await page("Not active", "<h1>Your company's Second Brain is not active</h1><p>Ask your owner.</p>", { narrow: true }));
       return brainFilePage(p, url.searchParams.get("path"));
     }
+    const rq = /^\/requests(?:\/(\d{1,6}))?$/.exec(path);
+    if (rq) return requestPage(req, p, rq[1] ? Number(rq[1]) : null);
     if (path === "/admin" && method === "GET" && !(await people.people()).some((x) => x.role === "owner")) return claimPage();
     if (path === "/admin/claim" && method === "POST") return claim(req);
     if (path === "/admin/recover" && method === "POST") return recover(req);
