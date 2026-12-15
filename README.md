@@ -14,5 +14,8 @@ on until you turn email on. Each guide below starts from your licence:
 A connector runs only with a company licence from Second Brain, and installs only releases signed with our key. The
 computer app is in each release, one zip for each kind of computer.
 
+See the [proprietary software notice](LICENSE.md) for how to find the Company Brain Software Licence that applies to
+your order. The notice is also included in the release packages.
+
 Each release is signed here, in this repository's [Release workflow](.github/workflows/release.yml), only after one of
 our owners approves it. The signing code is in [`.release/`](.release/sign.mjs); our key never leaves that protected step.
