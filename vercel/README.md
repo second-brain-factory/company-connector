@@ -50,6 +50,11 @@ One person sets it up and becomes the connector's owner. Before starting, they n
 6. Open **Deployments** and press **Redeploy** on the newest one.
 7. Open **Settings**, then **Domains**, and add your address, such as `setup.yourcompany.com`. Vercel then shows the
    DNS records it needs.
+**Optional readers.** On the project, use sensitive server environment variables for `HUBSPOT_SAMPLES` and
+`GITHUB_READ_TOKEN`. Set `GITHUB_READ_REPOS` only for repositories available to every member.
+See **IT setup for a limited pilot** and **Optional dashboard access to project repositories** below.
+Keep these values out of the deployment link, browser and source repository. Configure the approved
+SharePoint file separately on the employee’s computer.
 
 ## Step 2: Point your address at it
 
@@ -93,6 +98,71 @@ and ChatGPT at once, and on each computer at its next update. What we prepared f
 person. A newer prepared Brain is added the same way, and you can change the fields under **Company setup** whenever
 you like.
 
+### Choose tools and storage
+
+Use this section when your connector offers **Team onboarding** and your members have the matching
+desktop app. If either is missing, verify both versions with IT. A hosted chat page can offer the
+company task without the desktop checklist. No one needs to provide their account password to you.
+
+Open **Team onboarding → Where work belongs**. Only the owner can save these choices. An admin can manage
+members and review suggestions. Employees sign in with their own work accounts and can see the chosen
+tools under **Today** and **Settings** after **Team → Sync team**.
+
+1. Check the current storage. Start with the company connector if you have no repository. Choose a private
+   GitHub organisation under **Storage and privacy** if your team needs version history. Moving the Brain is
+   a separate operation. Choosing GitHub as a source grants no storage access.
+2. Keep the approved method and reusable definitions in the company Brain. Leave original documents in
+   SharePoint or your document system. Keep contact and deal records in your CRM. Keep client questions,
+   evidence, drafts and decisions in their case. Personal working preferences belong in personal Memory.
+   Anyone proposing a reusable lesson must remove case details first and request review.
+3. Choose the sources you want employees to check. Leave unconfirmed tools **Off**. A copy or manual entry
+   has no automatic updates. These settings neither grant permissions nor revoke existing access.
+4. Optionally add one shared term, its meaning, the required check, who is responsible and the approved
+   source version. Review this before saving. A change requires people to recheck the rule after syncing.
+5. Confirm who can see the settings and press **Save team setup**. If the page reports a change,
+   reopen it and review the current values before saving. To withdraw a definition, clear all six fields.
+   Once members sync again, a changed or withdrawn rule holds workflows tied to the old version.
+
+For a small pilot, require just **Docs** and **Relationships**. Leave **Calendar** and **Tasks** off
+and the trial unchecked. Today then counts four steps including Team and Memory. Keeping a trial
+optional does not enable recurring work. Each routine still needs its own successful, reviewed trial.
+
+### IT setup for a limited pilot
+
+For your rehearsal, put only cleared material for one case in a fresh desktop folder. Background
+connector samples cannot browse local files. Interactive assistants can still see other files in
+their working folder. Confirm file access with two fictional cases before adding any client material.
+
+Install the desktop and connector from the same approved build. On a test account, check the
+signed-in identity at `/api/me` and the assignment version at `GET /api/builder/assignments`.
+An older connector may support ordinary requests but lack signed assignments. In that case stop
+before inviting reviewers and update both installations. Verify one assigned review with a second
+test account and confirm that a different member cannot decide it. Checked desktop cases need
+[Claude background work](../../../local-first/README.md#check-one-record-on-desktop).
+
+For SharePoint, provision one approved file per employee on their desktop using the desktop guide.
+Confirm the work account, site and folder with the document owner. This test checks file metadata.
+Reading the document in a case requires separate access.
+
+For HubSpot, have IT configure the optional **HUBSPOT_SAMPLES** secret on the connector host. Keep it
+out of the Brain, invitation, desktop and browser. It contains JSON with the OAuth app’s `clientId`,
+`clientSecret` and a `members` array. Use one entry per authorised member. All fields are strings.
+
+| Field | Where to get it |
+| --- | --- |
+| `member` | Owner setup → What IT needs to check → HubSpot member IDs |
+| `account` | Employee’s work email, identical in both systems |
+| `portal`, `user` | Numeric HubSpot account and user IDs for this employee |
+| `contact`, `link` | One approved numeric contact ID and its direct HTTPS record link in that account |
+| `accessToken` | Short-lived OAuth token for this employee with contacts read only |
+
+Use a separate read-only app with only `crm.objects.contacts.read` and the OAuth scope.
+The connector checks [the OAuth account](https://developers.hubspot.com/docs/api-reference/legacy/authentication/manage-oauth-tokens)
+and [one contact](https://developers.hubspot.com/docs/api-reference/legacy/crm/objects/contacts/guide).
+IT must renew expired tokens in the host secret and remove mappings when access ends. The employee then
+syncs Team and checks the contact again. This is a supervised check. There is no automatic token renewal,
+full CRM import or write-back. If IT cannot provision this safely, select **Manual** or **Off**.
+
 ## Step 5: Invite your people
 
 1. Under **Invite someone**, type their name and work email, and choose how they work:
@@ -124,6 +194,29 @@ their Brain and reads it back, and your page shows the result next to their name
 On a personal ChatGPT plan, OpenAI may use what ChatGPT reads through a connector to train its models, unless
 **Improve the model for everyone** is off in the person's ChatGPT settings.
 
+### Check one employee before inviting the rest
+
+1. Have the employee sign in from a fresh folder with their own account. Choose **Sync team** in
+   **Team**. Compare active colleagues and role with your workspace. Pending invitations stay out.
+2. On **Today**, open the next task. In **Memory**, read a company guide, confirm any shared term
+   and open **What my AI uses**. Save one short preference. Leave **Use for my AI and Builder**
+   selected to use it in new work, or clear it for a personal note. Choose **Save to my Memory**.
+   Check with a second member that each person sees only their own preference in the dashboard.
+   If your Brains move to GitHub, remind members that organisation owners can read those repositories.
+3. Choose an assistant and open **Check in a fresh session**. Review any proposed project guide
+   addition first. **Run check** shares just the selected preference and available team guidance.
+   Check the source, rule and stop decision. If anything is missing, verify your settings, sync
+   and repeat. Test the browser assistant separately. A match never approves a case.
+4. For each required reader, compare **Open original** with the approved record before choosing
+   **It matches**. Check the time of the read. A sample covers one record. Verify a separate account
+   without access cannot retrieve it.
+5. Reopen the desktop. Confirm the same member resumes and a different member cannot inherit the folder.
+   Test the named reviewer in their own session before assigning real work. Stop if a review cannot
+   be delivered through the matching connector.
+
+In **Settings** the owner can open **Team setup**. An admin can open **Manage team**. Members can
+review choices and sign in to their own tools. These roles never substitute for case approval.
+
 ## Email
 
 Your connector starts with email off. You send each invitation link yourself, and a person who needs to sign in
@@ -142,6 +235,19 @@ themselves. To turn it on:
 settings `RESEND_API_KEY` and `EMAIL_FROM` (on Cloudflare, both as secrets); your page then has nothing to set.
 
 ## GitHub
+
+### Optional dashboard access to project repositories
+
+Your connector can let people read issues, pull requests and files in selected project repositories.
+Use this only for repositories that everyone using this connector may read. Set `GITHUB_READ_REPOS` on
+your host to a comma-separated list such as `example/product,example/docs`. Store `GITHUB_READ_TOKEN`
+in the host's secret settings. Give it read access only to those repositories and only to the contents,
+issues and pull requests that people need. Keep it out of the dashboard, source files and messages.
+
+The `github_search` and `github_read` tools stay unavailable when either setting is absent. Leave both
+unset to keep this feature off. These settings are separate from the storage setup below.
+
+### Using GitHub for storage
 
 Your Brains start on your connector, as plain text. The **Brains** line on your page says where they are. Connected
 to your company's own GitHub organisation, every save keeps its history, a Brain holds more, and each person's Brain
@@ -168,6 +274,11 @@ The page then moves the Brains and counts them as they go. You can leave it and 
 - **Someone leaves:** press **Remove** next to their name. Every app they connected stops at once, and their seat is
   free. Their Brain is kept: in GitHub as a repository of your organisation, or on your connector until you press
   **Delete their Brain** under **Brains of people who left**.
+- **Verify removal on the device.** A disconnected computer must reconnect to learn about a removal.
+  After it reports denied access, restart and check Memory and the assistant with a harmless test page.
+  The desktop withdraws managed company copies, guides and sample results. Personal files and edited
+  copies may remain. Follow your device policy for exports, downloaded files and external app sessions.
+
 - **A lost laptop:** press **Sign out everywhere** next to their name. Every browser and app they connected stops.
   They keep their seat and their Brain, and sign in again.
 - **Someone changes how they work:** choose **In their chat**, **On their computer** or both next to their name and
@@ -220,6 +331,9 @@ connect GitHub again and turn email on again: the Brains stay as they are.
 
 | What you see | What to do |
 |---|---|
+| Today asks for a company sync | Open Team and choose **Sync team** from the original account. Do not edit the downloaded company settings. |
+| A tool is visible but the employee cannot check a record | Verify the chosen account and access to the exact source. For SharePoint, check the assigned file. For HubSpot, check the member mapping and token expiry. |
+| The employee can see the case but cannot assign the reviewer | Confirm both people are active and the connector supports the installed Builder. Leave the review pending. |
 | Your address does not open the Second Brain page | Check the DNS record in Step 2. Give it up to an hour. |
 | The **Address** line on your page is red: reaches another server | The DNS record points somewhere else. Change it to the value in Step 2. |
 | "This is not a licence signed by Second Brain" | Copy the whole licence again from your purchase email, with nothing added. |

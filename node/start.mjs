@@ -1,6 +1,6 @@
 // The Node package starts here: the release named in DATA_DIR/versions/current when it is newer than the one built into
 // the image (a new image wins over an older download), otherwise the built-in one. A release that fails to start sends
-// the server back to the built-in one, and says so; the owner sees the update as failed and nothing is lost.
+// the server back to the one that ran before it, and says so; the owner sees the update as failed and nothing is lost.
 // An update, or going back, starts the version chosen in this same process, so nothing else has to start it again.
 import fs from 'node:fs'
 import path from 'node:path'
@@ -30,15 +30,22 @@ const newer = (a, b) => { const x = num(a), y = num(b); for (let i = 0; i < 3; i
 const run = async (file) => (await import(pathToFileURL(file).href)).start()
 async function boot() {
   const chosen = fs.existsSync(current) ? fs.readFileSync(current, 'utf8').trim() : ''
-  if (/^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(chosen) && newer(chosen, builtIn)) {
-    try {
-      return await run(path.join(versions, chosen, 'server.mjs'))
-    } catch (e) {
-      // A port in use says nothing about the release: it stays chosen.
-      if (e && e.code === 'EADDRINUSE') throw e
-      console.log(JSON.stringify({ event: 'update did not start', version: chosen }))
-      fs.writeFileSync(current, '')
+  const release = (v) => /^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(v) && newer(v, builtIn)
+  if (release(chosen)) {
+    // The chosen one, then the ones kept from before it, the newest first.
+    const kept = fs.readdirSync(versions).filter((v) => release(v) && newer(chosen, v)).sort((a, b) => (newer(a, b) ? -1 : 1))
+    for (const v of [chosen, ...kept]) {
+      try {
+        const server = await run(path.join(versions, v, 'server.mjs'))
+        if (v !== chosen) fs.writeFileSync(current, v)
+        return server
+      } catch (e) {
+        // A port in use says nothing about the release: it stays chosen.
+        if (e && e.code === 'EADDRINUSE') throw e
+        console.log(JSON.stringify({ event: 'update did not start', version: v }))
+      }
     }
+    fs.writeFileSync(current, '')
   }
   return run(path.join(HERE, 'server.mjs'))
 }
