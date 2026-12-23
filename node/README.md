@@ -55,7 +55,7 @@ Only when the line above does not fit how your company runs its servers.
    use its `node` folder. In that folder, build the image, tagged with its version:
 
    ```
-   docker build -t second-brain-connector:1.0.21 .
+   docker build -t second-brain-connector:1.0.23 .
    ```
 
 2. Put the settings in a file only IT can read, such as `connector.env`:
@@ -71,7 +71,7 @@ Only when the line above does not fit how your company runs its servers.
 
    ```
    docker run -d --name second-brain-connector --restart unless-stopped -p 127.0.0.1:8080:8080 \
-     -v second-brain-data:/data --env-file connector.env second-brain-connector:1.0.21
+     -v second-brain-data:/data --env-file connector.env second-brain-connector:1.0.23
    ```
 
    Run exactly one copy: stop the old one before starting a new one, never two at once on the same disk or database.
