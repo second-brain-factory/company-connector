@@ -14,21 +14,48 @@ One person sets it up and becomes the connector's owner. Before starting, they n
 
 - **Your company licence.** It is in your purchase email: a long line of text. If someone else bought it, ask them to
   forward that email. Keep it private: whoever holds it can set up a connector.
-- **Someone in IT who runs containers**, on your own server or a cloud such as AWS, Azure or Google Cloud. Give them
-  Step 1 and Step 2 of this page; they tell you when your address opens the Second Brain page, and you go on from
-  Step 3. The connector is one small container with Node 22 inside. To try it on one computer first, with nothing
-  to set, see [your own computer](https://github.com/second-brain-factory/company-connector/tree/main/node/COMPUTER.md).
+- **The work email you use for Claude or ChatGPT**, and the browser where you are signed in there. Use that browser for
+  every step.
+- **A server with Ubuntu or Debian**, your own or in a cloud such as Azure, AWS or Google Cloud, with a public IP address
+  and ports 80 and 443 open. The connector is one small container with Node 22 inside. To try it on one computer first,
+  with nothing to set, see [your own computer](https://github.com/second-brain-factory/company-connector/tree/main/node/COMPUTER.md).
+- **Someone who may run a command on that server.** Give them Step 1 and Step 2 of this page. They tell you when the
+  server says READY, and you go on from Step 3.
 - **Your connector's address**: a name under your company's domain, such as `setup.yourcompany.com`. Any first part
   works, and you use the same address throughout. You also need someone who can change your domain's DNS: your IT
   team, or your domain provider's website.
 
 ## Step 1: Put the connector online
 
+Do Step 2 first if you can: the server checks your address at the end, and says so when it does not point to it yet.
+
+1. Put your own address at the end of this line, in place of `setup.yourcompany.com`:
+
+   ```
+   curl -fsSL https://raw.githubusercontent.com/second-brain-factory/company-connector/main/node/install.sh | sudo sh -s -- setup.yourcompany.com
+   ```
+
+2. Run it on the server, in a terminal or from your cloud's own page. In Azure, open the virtual machine, then
+   **Operations > Run command > RunShellScript** (in German **Vorgänge > Befehl ausführen > RunShellScript**), paste the
+   line and press **Run** (**Ausführen**). It takes a few minutes and shows its words when it ends.
+3. Read its last line:
+   - `READY. Open https://setup.yourcompany.com/admin`: go on to Step 3.
+   - `NOT READY`, with what to do: do it, then run the same line again. It keeps your data and settings.
+
+It installs Docker, starts the connector with a disk that lasts, and puts HTTPS in front of it. It makes the
+connector's secret and keeps it in `/opt/company-brain/connector.env`: copy that value into your company's password
+manager and never change it, because every sign-in depends on it. Run the same line again whenever you want the newest
+version from the server itself.
+
+### By hand, or with containers you already run
+
+Only when the line above does not fit how your company runs its servers.
+
 1. Get the newest version from [the connector's repository](https://github.com/second-brain-factory/company-connector): press **Code**, then **Download ZIP**, and
    use its `node` folder. In that folder, build the image, tagged with its version:
 
    ```
-   docker build -t second-brain-connector:1.0.20 .
+   docker build -t second-brain-connector:1.0.21 .
    ```
 
 2. Put the settings in a file only IT can read, such as `connector.env`:
@@ -44,7 +71,7 @@ One person sets it up and becomes the connector's owner. Before starting, they n
 
    ```
    docker run -d --name second-brain-connector --restart unless-stopped -p 127.0.0.1:8080:8080 \
-     -v second-brain-data:/data --env-file connector.env second-brain-connector:1.0.20
+     -v second-brain-data:/data --env-file connector.env second-brain-connector:1.0.21
    ```
 
    Run exactly one copy: stop the old one before starting a new one, never two at once on the same disk or database.
@@ -104,12 +131,24 @@ record. It can take up to an hour. Your address works when it opens the Second B
 The first person to do this becomes the owner, so do it as soon as your address opens. If you ever lose your sign-in,
 the same page lets you in again with the licence and your email.
 
-Press **Your own way in** at the bottom of the page: it shows the steps each person follows. Do them yourself first,
-as the check that everything works.
+## Step 4: Follow your setup page
 
-## Step 4: Set up your company
+Your setup page opens by itself: `https://setup.yourcompany.com/setup`. It names one step at a time, with where to press
+in Claude or ChatGPT, and goes on by itself when it sees that the step worked. It takes you from the file we prepared for
+your company, if you have one, to your own dashboard and your first result.
 
-If we prepared your company Brain for you (your own skills, your company's name, look and rules, and what we already
+- **In a company Claude, an owner of it turns on three switches and adds the connector once.** The page says which, and
+  gives you the words to send if that is someone else.
+- **Come back at any time.** The page remembers where you are, and your people have their own.
+- **When something does not work**, open **Still stuck?** on the page. It gives you one line to send us, with what worked so
+  far and nothing you wrote.
+
+You are done when the page says **You are set up**.
+
+## Your company's own part
+
+Your setup page takes the file we prepared for you. You can also add it, or a newer one, on your owner page. If we
+prepared your company Brain for you (your own skills, your company's name, look and rules, and what we already
 know of each person's work, so nobody sets up from nothing), we sent it as a file of text. If we did not, set your
 company up yourself under **Company setup** on the same page: your Brain's name, your colour, what most of the work is
 and what never goes into an AI. An owner who works on a computer is asked the same once, while setting up, and it
@@ -191,6 +230,8 @@ syncs Team and checks the contact again. This is a supervised check. There is no
 full CRM import or write-back. If IT cannot provision this safely, select **Manual** or **Off**.
 
 ## Step 5: Invite your people
+
+On your owner page, `https://setup.yourcompany.com/admin`:
 
 1. Under **Invite someone**, type their name and work email, and choose how they work:
    - **In their chat (Claude or ChatGPT):** on a paid Claude or ChatGPT plan. Each vendor's own page says which
@@ -329,8 +370,8 @@ back.
 With `DATABASE_URL`, your page still shows each new version, but its **Install now** and **Go back** buttons point
 here:
 
-- **Update by hand:** IT builds the new version as in step 1, with its own tag, stops the running copy and starts the
-  new image as in step 3. Your records stay in Postgres.
+- **Update by hand:** IT runs the one line of Step 1 again. Without that line, IT builds the new version with its own
+  tag, stops the running copy and starts the new image, as under **By hand** in Step 1. Your records stay in Postgres.
 - **Go back by hand:** IT stops it and starts the image tagged with the version before.
 
 - After an update that changes the connector's tools, each person refreshes them once in their app: in Claude, open

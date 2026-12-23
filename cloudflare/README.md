@@ -14,6 +14,8 @@ One person sets it up and becomes the connector's owner. Before starting, they n
 
 - **Your company licence.** It is in your purchase email: a long line of text. If someone else bought it, ask them to
   forward that email. Keep it private: whoever holds it can set up a connector.
+- **The work email you use for Claude or ChatGPT**, and the browser where you are signed in there. Use that browser for
+  every step.
 - **A Cloudflare account where your domain's DNS is managed.** Your domain shows as **Active** in Cloudflare's dashboard,
   or whoever manages your domain can tell you. The free plan is enough. If your DNS is somewhere else, use the
   [Vercel](https://github.com/second-brain-factory/company-connector/tree/main/vercel) or [own server](https://github.com/second-brain-factory/company-connector/tree/main/node) guide instead.
@@ -67,12 +69,24 @@ Routes** that the custom domain is there, with your address exactly as in `CONNE
 The first person to do this becomes the owner, so do it as soon as your address opens. If you ever lose your sign-in,
 the same page lets you in again with the licence and your email.
 
-Press **Your own way in** at the bottom of the page: it shows the steps each person follows. Do them yourself first,
-as the check that everything works.
+## Step 4: Follow your setup page
 
-## Step 4: Set up your company
+Your setup page opens by itself: `https://setup.yourcompany.com/setup`. It names one step at a time, with where to press
+in Claude or ChatGPT, and goes on by itself when it sees that the step worked. It takes you from the file we prepared for
+your company, if you have one, to your own dashboard and your first result.
 
-If we prepared your company Brain for you (your own skills, your company's name, look and rules, and what we already
+- **In a company Claude, an owner of it turns on three switches and adds the connector once.** The page says which, and
+  gives you the words to send if that is someone else.
+- **Come back at any time.** The page remembers where you are, and your people have their own.
+- **When something does not work**, open **Still stuck?** on the page. It gives you one line to send us, with what worked so
+  far and nothing you wrote.
+
+You are done when the page says **You are set up**.
+
+## Your company's own part
+
+Your setup page takes the file we prepared for you. You can also add it, or a newer one, on your owner page. If we
+prepared your company Brain for you (your own skills, your company's name, look and rules, and what we already
 know of each person's work, so nobody sets up from nothing), we sent it as a file of text. If we did not, set your
 company up yourself under **Company setup** on the same page: your Brain's name, your colour, what most of the work is
 and what never goes into an AI. An owner who works on a computer is asked the same once, while setting up, and it
@@ -154,6 +168,8 @@ syncs Team and checks the contact again. This is a supervised check. There is no
 full CRM import or write-back. If IT cannot provision this safely, select **Manual** or **Off**.
 
 ## Step 5: Invite your people
+
+On your owner page, `https://setup.yourcompany.com/admin`:
 
 1. Under **Invite someone**, type their name and work email, and choose how they work:
    - **In their chat (Claude or ChatGPT):** on a paid Claude or ChatGPT plan. Each vendor's own page says which
