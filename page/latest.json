@@ -1,8 +1,8 @@
 {
-  "version": "2026-12-23.6",
+  "version": "2026-12-23.8",
   "sha256": {
-    "app.js": "0afc3fe7f473c1c9721307475e2e2cf7f9d879756d1035465cca469abca9738d",
-    "folder.json": "f067f38592149ab024a4526e94f2235581c5dec05f6cc2b471fd9c5a8d91d23c",
+    "app.js": "a77c8d5932d103099f6b444ecd7c72acf65783cb27ef391e37088f7447914b98",
+    "folder.json": "10491083265a01778ed887646dc4ef3035b2d41608c5d6fbaba7be84b9cba3c5",
     "fonts.json": "d646b63fbd436d175f2f6d439b35c980a11e8154a88d24e5ccf457376e435df1"
   }
 }
