@@ -1,0 +1,37 @@
+{
+ "version": "1.0.22",
+ "released": "2026-12-23",
+ "notes": "When Claude stops in the middle of a ready task, the dashboard still opens and says which step to run again. A screen that updates itself stays where you were reading.",
+ "files": {
+  "cloudflare": {
+   "url": "https://second-brain-factory.com/api/brain/connector-file?version=1.0.22&file=cloudflare",
+   "sha256": "eMs-bYrWcr-TbbuY-LcyBIFl_rkY1dwquVlZeqRylSw",
+   "size": 875340
+  },
+  "node": {
+   "url": "https://second-brain-factory.com/api/brain/connector-file?version=1.0.22&file=node",
+   "sha256": "GdlFkYIqnyjAtBV-RbrwF42Q9RAjiTVxBZsooSTH0-U",
+   "size": 1063087
+  },
+  "vercel": {
+   "url": "https://second-brain-factory.com/api/brain/connector-file?version=1.0.22&file=vercel",
+   "sha256": "OPi-c9m5OfABvctdJKQL4m1GZKVpE7x7htBcIXfEzos",
+   "size": 1053611
+  },
+  "mac": {
+   "url": "https://github.com/second-brain-factory/company-connector/releases/download/v1.0.22/Second-Brain-mac.zip",
+   "sha256": "8704d088aeedd12c6862c9ff690c1588e36093643b0b50ddac2aa990ad53c8bf",
+   "size": 46323867
+  },
+  "mac-intel": {
+   "url": "https://github.com/second-brain-factory/company-connector/releases/download/v1.0.22/Second-Brain-mac-intel.zip",
+   "sha256": "fa964cc844668b4c717478b521586d1bd9b85975a53f57179d76c1afba79bd14",
+   "size": 47308121
+  },
+  "windows": {
+   "url": "https://github.com/second-brain-factory/company-connector/releases/download/v1.0.22/Second-Brain-windows.zip",
+   "sha256": "a8c62a9c6d6609ab5c5fe1856f87d21ccbb6a0f4f783f42b485cb144e1b4ec40",
+   "size": 42569176
+  }
+ }
+}
